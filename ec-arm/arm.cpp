@@ -64,7 +64,7 @@ std::vector<Joints> inverse(const Geometry& arm, const Eigen::Isometry3d& flange
         const Vector x4 = std::cos(q5) * x5 - std::sin(q5) * z6;
         const double sum = std::atan2(-x4.z(), x4.dot(ahead));  // J2 + J3 + J4
 
-        const Vector reach = centre - arm.d5 * z4 - arm.d4 * normal;
+        const Vector reach = centre - arm.d5 * z4;  // its part along `normal` is d4
         const double u = reach.dot(ahead);
         const double v = arm.d1 - reach.z();
         const double q3 = elbow * std::acos((u * u + v * v - arm.a2 * arm.a2 - arm.a3 * arm.a3) /
