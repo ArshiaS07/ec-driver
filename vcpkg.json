@@ -5,6 +5,7 @@
   "dependencies": [
     "asio",
     "eigen3",
+    "glaze",
     "gtest"
   ]
 }
