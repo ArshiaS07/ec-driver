@@ -16,15 +16,26 @@ The first build also builds the libraries, Eigen and GoogleTest.
 
 ## Use the library
 
-`ec::arm` is the arm as geometry: where the flange is, and which joints put it there.
+`ec::arm` is the arm as geometry: where the flange is, which joints put it there, and whether the arm can follow a
+[path](docs/path-file.md).
 
 ```cpp
 #include <ec-arm/arm.hpp>
+#include <ec-arm/path_file.hpp>
+#include <ec-arm/trajectory.hpp>
 
-const ec::Geometry arm{0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343};  // m
-const Eigen::Isometry3d flange = ec::forward(arm, joints);
-for (const ec::Joints& way : ec::inverse(arm, flange)) {  // up to eight
+const ec::Geometry geometry{0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343};  // m
+const Eigen::Isometry3d flange = ec::forward(geometry, joints);
+for (const ec::Joints& way : ec::inverse(geometry, flange)) {  // up to eight
     // way[0] to way[5], rad
+}
+
+const auto path = ec::parse_path(text);
+const auto trajectory = ec::plan({geometry, limits}, path.value(), joints);
+if (trajectory) {
+    // trajectory->points(): the joints every 20 ms
+} else {
+    // trajectory.error(): why the arm cannot follow the path, and where
 }
 ```
 
@@ -34,7 +45,7 @@ With CMake: `add_subdirectory(ec-driver)` and link `ec::arm`. The tests are not 
 
 ```
 ec-arm/      the arm as geometry. No network, no files
-docs/        the documents that are cited
+docs/        the path file, and the documents that are cited
 ```
 
 Each source has its test beside it.
