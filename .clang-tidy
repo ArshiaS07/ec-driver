@@ -1,0 +1,67 @@
+# Checks for bugs and names, which are errors, and for style older than C++20, which is a warning: there can be a reason
+# for it. Layout is clang-format's job.
+#
+#   Validate:  clang-tidy --verify-config
+#   Run:       cmake --workflow --preset tidy
+#
+# Disabled:
+#   bugprone-easily-swappable-parameters
+#       flags every function with two numbers beside each other.
+#   bugprone-random-generator-seed (cert-msc32-c, cert-msc51-cpp)
+#       the random numbers of a test must be the same every time.
+#   bugprone-throwing-static-initialization (cert-err58-cpp)
+#       flags the constants of tests. The library has no globals.
+#   modernize-use-designated-initializers
+#       wants names even in Stamped{time, value}.
+#   modernize-use-nodiscard
+#       wants [[nodiscard]] on every const function.
+#   modernize-use-trailing-return-type
+#       wants auto f() -> T for every function.
+#   performance-enum-size
+#       no enum is stored often enough for its size to matter.
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  concurrency-*,
+  modernize-*,
+  performance-*,
+  readability-identifier-naming,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-random-generator-seed,
+  -cert-msc32-c,
+  -cert-msc51-cpp,
+  -bugprone-throwing-static-initialization,
+  -cert-err58-cpp,
+  -modernize-use-designated-initializers,
+  -modernize-use-nodiscard,
+  -modernize-use-trailing-return-type,
+  -performance-enum-size
+CheckOptions:
+  # An exception that leaves main ends the program with its message, which is what is wanted.
+  bugprone-exception-escape.CheckMain: false
+  # value() checks the optional itself.
+  bugprone-unchecked-optional-access.IgnoreValueCalls: true
+
+  # Type, function, variable, member, private_member_, kConstant
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
+  readability-identifier-naming.PrivateMemberSuffix: _
+  readability-identifier-naming.ProtectedMemberSuffix: _
+  readability-identifier-naming.EnumConstantCase: lower_case
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.GlobalConstantCase: CamelCase
+  readability-identifier-naming.GlobalConstantPrefix: k
+WarningsAsErrors: '*,-modernize-*'
+HeaderFilterRegex: '/(ec-[a-z]+|apps)/[^/]*\.hpp$'
+SystemHeaders: false

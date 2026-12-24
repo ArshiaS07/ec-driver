@@ -1,0 +1,14 @@
+# Build output, one folder per preset, and the libraries that they share
+/build/
+
+# clangd's index
+/.cache/
+
+# Recordings: too large for a repository, except for the short ones of the tests
+*.bsr
+!/testdata/*.bsr
+
+# Documents of the manufacturers, whose licences do not permit to pass them on.
+# The README there names them, and where to find them.
+/docs/vendor/*
+!/docs/vendor/README.md

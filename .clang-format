@@ -1,0 +1,41 @@
+# C++ style. Tool version: clang-format 22.1.8, pinned in .pre-commit-config.yaml.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+
+IndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 100
+UseTab: Never
+
+# The brace stays on the line, for functions as for everything else.
+BreakBeforeBraces: Attach
+AlwaysBreakTemplateDeclarations: Yes
+
+# Every if, else, for, while and do body gets braces, inserted by the formatter.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+# A getter may stay on one line inside its class.
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortLambdasOnASingleLine: All
+
+# T* p, T& r
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 2
+
+# Hand-wrapped comments, lists and ASCII tables stay as written.
+ReflowComments: Never
+
+# Includes are sorted inside each blank-line-separated group; groups stay as written.
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve
+
+FixNamespaceComments: true
+InsertNewlineAtEOF: true
+LineEnding: LF
+MaxEmptyLinesToKeep: 1
