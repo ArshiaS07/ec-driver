@@ -7,12 +7,44 @@ Drives an EC66 robot arm of Elite Robots, also sold as Annuo EA66, from a PC, an
 Linux, CMake 3.25, Ninja, GCC 15 and [vcpkg](https://vcpkg.io), as of 24 December 2026 or later:
 
 ```
+git submodule update --init
 export VCPKG_ROOT=~/vcpkg
 git -C $VCPKG_ROOT pull
 cmake --workflow --preset release
 ```
 
-The first build also builds the libraries, Eigen and GoogleTest.
+The first build also builds the libraries: Asio, Eigen and GoogleTest. The program is then in `build/release/apps/`.
+
+## Record
+
+`ec-record` stores every byte that the controller says about the arm, with the time at which it came, until Ctrl-C or,
+with `--seconds 60`, for a time:
+
+```
+ec-record 192.168.1.200 arm.bsr
+```
+
+It only listens. Other programs can listen at the same time, and move the arm. An hour takes 440 MB.
+
+If the connection ends, the recording ends too, with exit code 1. What came before is in the file.
+
+## Look at a recording
+
+The file is one of [pl-record](https://github.com/ArshiaS07/pl-record), whose library `pl::record` reads it.
+`ec::StateDecoder` turns the bytes into states of the arm:
+
+```cpp
+#include <ec-protocol/state_decoder.hpp>
+#include <pl_record.hpp>
+
+auto recording = pl::record::Reader::open("arm.bsr");
+ec::StateDecoder decoder;
+while (const auto chunk = recording->next()) {
+    for (const ec::State& state : decoder.decode(chunk->bytes)) {
+        // state.time on the controller's clock, chunk->arrival on the PC's
+    }
+}
+```
 
 ## Use the library
 
@@ -53,15 +85,18 @@ for (const ec::State& state : decoder.decode(bytes)) {  // pieces of any size
 [docs/controller.md](docs/controller.md) says what these numbers are. The joints and the flange, for example, are not
 measured: they are where the controller wants the arm to be.
 
-With CMake: `add_subdirectory(ec-driver)` and link `ec::arm` or `ec::protocol`. The tests are not built then.
+With CMake: `add_subdirectory(ec-driver)` and link `ec::arm` or `ec::protocol`. The programs and the tests are not built
+then, and only Eigen is needed.
 
 ## Layout
 
 ```
 ec-arm/        the arm as geometry
 ec-protocol/   what the controller says. No network, it takes and gives bytes
+apps/          ec-record
 docs/          the path file, the controller, and the documents that are cited
 testdata/      frames.bin: three states as the arm sent them
+external/      pl-record, as a submodule
 ```
 
 Each source has its test beside it.
