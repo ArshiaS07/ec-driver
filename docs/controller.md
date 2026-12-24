@@ -15,6 +15,10 @@ from 9 November to 12 December 2026. Another version may do it differently.
 | `timestamp` | A clock of the controller's own. It is hours away from the time of day, and runs 54 ppm slower than the PC's (sd 1.4 ppm, 17 recordings) |
 
 - **From one state to the next** it takes 8 to 27 ms, and 8.4 ms on average. Once it took 98 ms.
+- **On its way to the PC** half of the states take less than 1 ms longer than the fastest ones around them, but 21 % take
+  over 5 ms, 1 % over 10 ms, and one took 202 ms. 12 % come together with the next state. So whoever compares the two
+  clocks has to go by the earliest arrivals.
+- **Two programs** can listen at the same time: 124 times one recorded while another listened too and moved the arm.
 - **Joints and flange of a state** belong to the same moment in 98.9 % of the states. In the others the joints are about
   1 ms older. At rest the two fit together to 0.005 mm.
 - **Never seen:** a pause, an alarm, a collision, the emergency stop, and the key anywhere but at remote. What the code
