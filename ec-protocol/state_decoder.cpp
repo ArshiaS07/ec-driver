@@ -23,7 +23,7 @@ struct Field {
 
 // Table 3.1: all fields of a frame in their order, under the names of the manual. They are packed,
 // and every number has its high byte first.
-constexpr Field kFields[] = {
+constexpr auto kFields = std::to_array<Field>({
     {"Message Size", 4},
     {"timestamp", 8},
     {"autorun_cycelMode", 1},
@@ -56,7 +56,7 @@ constexpr Field kFields[] = {
     {"sensor_connected_state", 1},
     {"Reserved", 219},
     {"matchingWord", 4},
-};
+});
 constexpr std::uint32_t kMatchingWord = 0xec8056ec;
 
 /// Where a field begins. A name that is not in the table does not compile.
