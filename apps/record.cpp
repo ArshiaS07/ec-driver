@@ -147,9 +147,11 @@ int record(const Options& options) {
         const Seconds round = std::min(Seconds(1), options.length - length);
         io.run_for(std::chrono::ceil<std::chrono::milliseconds>(round));
         length = std::chrono::steady_clock::now() - start;
-        std::print(stderr, "\r{:6.0f} s {:8} kB {:6.1f} kB/s", length.count(),
-                   recording.bytes() / 1000,
-                   static_cast<double>(recording.bytes() - before) / 1000 / round.count());
+        if (!io.stopped()) {  // the rate of an unfinished round would look like a loss
+            std::print(stderr, "\r{:6.0f} s {:8} kB {:6.1f} kB/s", length.count(),
+                       recording.bytes() / 1000,
+                       static_cast<double>(recording.bytes() - before) / 1000 / round.count());
+        }
     }
     std::println(stderr, "");
 

@@ -38,6 +38,7 @@ using testing::AllOf;
 using testing::Ge;
 using testing::HasSubstr;
 using testing::Le;
+using testing::Not;
 using Bytes = std::vector<std::byte>;
 using Texts = std::vector<std::string>;
 
@@ -178,6 +179,7 @@ TEST_F(EcRecord, EndsAfterTheTimeAskedFor) {
     }
     EXPECT_THAT(decoder.report().states, AllOf(Ge(10), Le(100)));  // 62 if nothing is slow
     EXPECT_EQ(decoder.report().skipped_bytes, 0);
+    EXPECT_THAT(messages(), HasSubstr("kB/s"));
 }
 
 class EcRecordSignal : public EcRecord, public testing::WithParamInterface<int> {};
@@ -216,7 +218,7 @@ TEST_F(EcRecord, LeavesNoFileWithoutData) {
     connection().close();
 
     EXPECT_EQ(program.exit_code(), 1);
-    EXPECT_THAT(messages(), HasSubstr("nothing came"));
+    EXPECT_THAT(messages(), AllOf(HasSubstr("nothing came"), Not(HasSubstr("kB/s"))));
     EXPECT_FALSE(std::filesystem::exists(file()));
 }
 
