@@ -1,0 +1,153 @@
+#include <ec-arm/trajectory.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <numbers>
+#include <optional>
+#include <ranges>
+
+namespace ec {
+namespace {
+
+using Reason = PlanError::Reason;
+
+constexpr double kDegree = std::numbers::pi / 180;  // rad
+
+// Joints that move evenly move the flange on an arc. On an arm of 0.8 m, a step of 3 mm keeps it
+// within 0.002 mm of the straight line (chord^2 / 8 r).
+constexpr double kStep = 0.003;        // m
+constexpr double kTurn = 1 * kDegree;  // rad
+
+// In one such step a joint turns by a degree or two. Only where the arm has to fold over, or passes
+// the wrist in line, does one turn this far.
+constexpr double kFold = 10 * kDegree;  // rad
+
+constexpr Seconds kPeriod{0.02};  // between two points of a trajectory
+
+std::optional<PlanError> first_mistake(std::span<const Waypoint> path) {
+    if (path.size() < 2) {
+        return PlanError{Reason::too_short};
+    }
+    if (path.front().time != Seconds::zero()) {
+        return PlanError{Reason::out_of_order};
+    }
+    const auto unordered =
+        std::ranges::adjacent_find(path, std::ranges::greater_equal{}, &Waypoint::time);
+    if (unordered != path.end()) {
+        return PlanError{Reason::out_of_order, unordered->time};
+    }
+    return std::nullopt;
+}
+
+/// The path with waypoints added between those that are more than a step apart. Its own stay as they
+/// are, so a pause is still the same pose twice.
+std::vector<Waypoint> filled(std::span<const Waypoint> path) {
+    std::vector<Waypoint> all{path.front()};
+    for (const auto& [from, to] : path | std::views::adjacent<2>) {
+        const Eigen::Vector3d way = to.flange.translation() - from.flange.translation();
+        const Eigen::Quaterniond begin(from.flange.linear()), end(to.flange.linear());
+        const double steps = std::max(way.norm() / kStep, begin.angularDistance(end) / kTurn);
+        for (int i = 1; i < steps; ++i) {
+            const double share = i / std::ceil(steps);
+            all.push_back({from.time + share * (to.time - from.time),
+                           Eigen::Translation3d(from.flange.translation() + share * way) *
+                               begin.slerp(share, end)});
+        }
+        all.push_back(to);
+    }
+    return all;
+}
+
+/// The same position of the arm, with every joint on the turn that is nearest to `reference`.
+Joints nearest_turn(const Joints& joints, const Joints& reference) {
+    constexpr double kWholeTurn = 2 * std::numbers::pi;
+    return joints + kWholeTurn * ((reference - joints) / kWholeTurn).array().round().matrix();
+}
+
+double farthest_joint(const Joints& from, const Joints& to) {
+    return (to - from).cwiseAbs().maxCoeff();
+}
+
+std::expected<std::vector<JointPoint>, PlanError>
+solved(const Geometry& geometry, std::span<const Waypoint> path, const Joints& near) {
+    std::vector<JointPoint> points;
+    points.reserve(path.size());
+    for (const auto& [time, flange] : path) {
+        const Joints& last = points.empty() ? near : points.back().joints;
+        auto postures = inverse(geometry, flange);
+        if (postures.empty()) {
+            return std::unexpected(PlanError{Reason::out_of_reach, time});
+        }
+        std::ranges::for_each(postures, [&](Joints& way) { way = nearest_turn(way, last); });
+        const Joints next = std::ranges::min(postures, {}, std::bind_front(farthest_joint, last));
+        if (!points.empty() && farthest_joint(last, next) > kFold) {
+            return std::unexpected(PlanError{Reason::other_posture, time});
+        }
+        points.push_back({time, next});
+    }
+    return points;
+}
+
+Joints mean_speed(const JointPoint& from, const JointPoint& to) {
+    return (to.joints - from.joints) / (to.time - from.time).count();
+}
+
+/// `speed` on the side of `mean` and at most three times it. Where this holds at both ends of a
+/// piece, the cubic between them stays between them (Fritsch and Carlson 1980).
+Joints calmed(const Joints& speed, const Joints& mean) {
+    return speed.cwiseMin(3 * mean.cwiseMax(0)).cwiseMax(3 * mean.cwiseMin(0));
+}
+
+/// The speeds at the points: those of the parabola through a point and its two neighbours, calmed.
+/// So a joint never swings past a point, not even where a slow piece follows a quick one, and it
+/// rests at a pause. The arm also rests at both ends.
+std::vector<Joints> speeds(std::span<const JointPoint> points) {
+    std::vector<Joints> speed(points.size(), Joints::Zero());
+    for (std::size_t i = 1; i + 1 < points.size(); ++i) {
+        const Joints before = mean_speed(points[i - 1], points[i]);
+        const Joints after = mean_speed(points[i], points[i + 1]);
+        const double share =
+            (points[i].time - points[i - 1].time) / (points[i + 1].time - points[i - 1].time);
+        speed[i] = calmed(calmed((1 - share) * before + share * after, before), after);
+    }
+    return speed;
+}
+
+/// The joints every 20 ms, on cubic pieces through all points (Hermite).
+std::vector<JointPoint> sampled(std::span<const JointPoint> points) {
+    const auto speed = speeds(points);
+    const Seconds end = points.back().time;
+    const int steps = std::max(2, static_cast<int>(std::round(end / kPeriod)));
+    std::vector<JointPoint> samples;
+    samples.reserve(static_cast<std::size_t>(steps) + 1);
+    std::size_t i = 0;
+    for (int k = 0; k <= steps; ++k) {
+        const Seconds time = k == steps ? end : end * k / steps;
+        while (i + 2 < points.size() && points[i + 1].time <= time) {
+            ++i;
+        }
+        const JointPoint& from = points[i];
+        const JointPoint& to = points[i + 1];
+        const Seconds piece = to.time - from.time;
+        const double u = (time - from.time) / piece, v = 1 - u, h = piece.count();
+        samples.push_back({time, v * v * (1 + 2 * u) * from.joints +
+                                     u * u * (1 + 2 * v) * to.joints +
+                                     h * u * v * (v * speed[i] - u * speed[i + 1])});
+    }
+    return samples;
+}
+
+}  // namespace
+
+std::expected<Trajectory, PlanError> plan(const Geometry& arm, std::span<const Waypoint> path,
+                                          const Joints& near) {
+    if (const auto mistake = first_mistake(path)) {
+        return std::unexpected(*mistake);
+    }
+    return solved(arm, filled(path), near).transform(sampled).transform([](auto points) {
+        return Trajectory(std::move(points));
+    });
+}
+
+}  // namespace ec

@@ -2,5 +2,5 @@
 
 find_package(Eigen3 CONFIG REQUIRED)
 
-ec_add_library(arm arm.cpp)
+ec_add_library(arm arm.cpp trajectory.cpp)
 target_link_libraries(ec_arm PUBLIC Eigen3::Eigen)
