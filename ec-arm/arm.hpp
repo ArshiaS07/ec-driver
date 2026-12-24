@@ -1,7 +1,9 @@
-// The arm as geometry: from the joints to the flange. Metres and radians, in the frame of the base.
+// The arm as geometry: from the joints to the flange, and back. Metres and radians, in the frame of the base.
 #pragma once
 
 #include <Eigen/Geometry>
+
+#include <vector>
 
 namespace ec {
 
@@ -14,5 +16,10 @@ struct Geometry {
 };
 
 Eigen::Isometry3d forward(const Geometry& arm, const Joints& joints);
+
+/// Every way to put the flange there, with angles in [-pi, pi]: eight, fewer near the edge of what
+/// the arm reaches, none beyond it. With J5 at 0 the axes of J4 and J6 are parallel, and only the
+/// sum of the two is determined.
+std::vector<Joints> inverse(const Geometry& arm, const Eigen::Isometry3d& flange);
 
 }  // namespace ec

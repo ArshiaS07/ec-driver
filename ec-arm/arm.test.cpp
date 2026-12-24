@@ -1,13 +1,22 @@
 #include <ec-arm/arm.hpp>
 
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <Eigen/Geometry>
 
+#include <algorithm>
+#include <cmath>
+#include <iterator>
 #include <numbers>
+#include <random>
+#include <ranges>
 #include <vector>
 
 using namespace ec;
+using testing::IsEmpty;
+using testing::Not;
+using testing::SizeIs;
 
 namespace {
 
@@ -33,6 +42,27 @@ double distance(const Eigen::Isometry3d& a, const Eigen::Isometry3d& b) {
 
 double angle(const Eigen::Isometry3d& a, const Eigen::Isometry3d& b) {
     return Eigen::Quaterniond(a.linear()).angularDistance(Eigen::Quaterniond(b.linear()));
+}
+
+/// The largest difference between two positions of the arm, rad. Whole turns do not count.
+double apart(const Joints& a, const Joints& b) {
+    return (a - b)
+        .unaryExpr([](double difference) { return std::abs(std::remainder(difference, 2 * pi)); })
+        .maxCoeff();
+}
+
+/// How far the nearest of these ways is from the joints.
+double nearest(const std::vector<Joints>& ways, const Joints& joints) {
+    return std::ranges::min(
+        ways | std::views::transform([&](const Joints& way) { return apart(way, joints); }));
+}
+
+/// How far the flange is from where it should be, at worst: m, and rad as if they were m.
+double worst(const std::vector<Joints>& ways, const Eigen::Isometry3d& flange) {
+    return std::ranges::max(ways | std::views::transform([&](const Joints& way) {
+                                const Eigen::Isometry3d there = forward(kArm, way);
+                                return std::max(distance(there, flange), angle(there, flange));
+                            }));
 }
 
 struct Pose {
@@ -70,12 +100,67 @@ const std::vector<Pose> kSaid{
 };
 // NOLINTEND(modernize-use-std-numbers)
 
+/// The same ones every time.
+std::vector<Joints> some_joints(int count) {
+    std::mt19937 random(1);
+    std::uniform_real_distribution<double> angles(-pi, pi);
+    std::vector<Joints> all;
+    std::generate_n(std::back_inserter(all), count, [&] {
+        return Joints::NullaryExpr([&](Eigen::Index) { return angles(random); });
+    });
+    return all;
+}
+
 TEST(Forward, AgreesWithTheController) {
     for (const auto& [joints, flange] : kSaid) {
         const Eigen::Isometry3d here = forward(kArm, kDegree * joints);
         EXPECT_LT(distance(here, pose_of(flange)), 1e-7);
         EXPECT_LT(angle(here, pose_of(flange)), 1e-6);
     }
+}
+
+TEST(Inverse, FindsTheJointsOfTheController) {
+    for (const auto& [joints, flange] : kSaid) {
+        const auto ways = inverse(kArm, pose_of(flange));
+        ASSERT_THAT(ways, SizeIs(8));
+        EXPECT_LT(nearest(ways, kDegree * joints), 1e-5);
+    }
+}
+
+TEST(Inverse, FindsEveryPositionAgain) {
+    for (const Joints& joints : some_joints(1000)) {
+        const Eigen::Isometry3d flange = forward(kArm, joints);
+        const auto ways = inverse(kArm, flange);
+        ASSERT_THAT(ways, Not(IsEmpty()));
+        EXPECT_LT(nearest(ways, joints), 1e-6);
+        EXPECT_LT(worst(ways, flange), 1e-6);
+        EXPECT_LE(std::ranges::max(ways | std::views::transform([](const Joints& way) {
+                                       return way.cwiseAbs().maxCoeff();
+                                   })),
+                  pi);
+    }
+}
+
+TEST(Inverse, HasFewerWaysNearTheEdge) {
+    const Joints stretched = kDegree * Joints{20, -30, 5, -60, 90, 0};
+    const auto ways = inverse(kArm, forward(kArm, stretched));
+    EXPECT_THAT(ways, SizeIs(4));
+    EXPECT_LT(nearest(ways, stretched), 1e-6);
+}
+
+TEST(Inverse, HasNoWayOutOfReach) {
+    const Eigen::Isometry3d upright = Eigen::Isometry3d::Identity();
+    EXPECT_THAT(inverse(kArm, Eigen::Translation3d(1.2, 0, 0.1) * upright), IsEmpty());
+    // The wrist cannot come nearer to the axis of J1 than d4.
+    EXPECT_THAT(inverse(kArm, Eigen::Translation3d(0.1, 0, 0.8) * upright), IsEmpty());
+}
+
+TEST(Inverse, LeadsToTheFlangeWithTheWristInLine) {
+    const Joints in_line = kDegree * Joints{20, -80, 100, -40, 0, 30};
+    const Eigen::Isometry3d flange = forward(kArm, in_line);
+    const auto ways = inverse(kArm, flange);
+    ASSERT_THAT(ways, SizeIs(8));
+    EXPECT_LT(worst(ways, flange), 1e-6);
 }
 
 }  // namespace
