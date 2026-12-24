@@ -1,0 +1,3 @@
+[submodule "external/pl-record"]
+	path = external/pl-record
+	url = ../pl-record
