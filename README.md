@@ -39,13 +39,29 @@ if (trajectory) {
 }
 ```
 
-With CMake: `add_subdirectory(ec-driver)` and link `ec::arm`. The tests are not built then.
+`ec::protocol` is what the controller says. It takes the bytes of its port 8056 as they come:
+
+```cpp
+#include <ec-protocol/state_decoder.hpp>
+
+ec::StateDecoder decoder;
+for (const ec::State& state : decoder.decode(bytes)) {  // pieces of any size
+    // state.time, state.commanded, state.flange, state.speed, state.activity ...
+}
+```
+
+[docs/controller.md](docs/controller.md) says what these numbers are. The joints and the flange, for example, are not
+measured: they are where the controller wants the arm to be.
+
+With CMake: `add_subdirectory(ec-driver)` and link `ec::arm` or `ec::protocol`. The tests are not built then.
 
 ## Layout
 
 ```
-ec-arm/      the arm as geometry. No network, no files
-docs/        the path file, and the documents that are cited
+ec-arm/        the arm as geometry
+ec-protocol/   what the controller says. No network, it takes and gives bytes
+docs/          the path file, the controller, and the documents that are cited
+testdata/      frames.bin: three states as the arm sent them
 ```
 
 Each source has its test beside it.
