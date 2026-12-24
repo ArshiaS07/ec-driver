@@ -1,11 +1,12 @@
-# What the controller says about the arm
+# How the controller behaves
 
-To everybody who connects to its TCP port 8056 the controller sends a state of 1024 bytes, about 118 times a second.
-Table 3.1 of the SDK manual names the fields, see [the documents of the manufacturers](vendor/README.md). Here is what
-the manual leaves open.
+What the SDK manual leaves open, see [the documents of the manufacturers](vendor/README.md). All of it was tried on one
+arm, an EA66 with version 3.15.3 of the controller. Another version may do it differently.
 
-All of it was measured on one arm, an EA66 with version 3.15.3 of the controller, in 23 recordings of 4.4 h together,
-from 9 November to 12 December 2026. Another version may do it differently.
+## The states, port 8056
+
+To everybody who connects the controller sends a state of 1024 bytes, about 118 times a second. Table 3.1 names the
+fields. What follows comes from 23 recordings, 4.4 h together, from 9 November to 12 December 2026.
 
 | Field | What it turned out to be |
 |---|---|
@@ -23,3 +24,12 @@ from 9 November to 12 December 2026. Another version may do it differently.
   1 ms older. At rest the two fit together to 0.005 mm.
 - **Never seen:** a pause, an alarm, a collision, the emergency stop, and the key anywhere but at remote. What the code
   makes of them is taken from the manual.
+
+## The calls, port 8055
+
+- **One at a time.** The next call goes out when the last one is answered. Points of a path that were sent without
+  waiting, twenty every 8 ms, piled up in the controller. After the clean-up and the disconnect both ports refused
+  connections until its power was switched off.
+- **An answer can take longer than 50 ms**, that of `set_servo_status` for example.
+- **A result is JSON inside a string**: `"result":"\"V3.15.3\""`.
+- **`getDH`** answers in mm. Index 0 is d1, 95.431 on this arm. What 1 to 11 are is not known.

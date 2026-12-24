@@ -2,6 +2,9 @@
 
 Drives an EC66 robot arm of Elite Robots, also sold as Annuo EA66, from a PC, and records what it does.
 
+So far it plans, records, and knows the calls of the controller. The part that sends them is still to come, so nothing
+here moves the arm yet.
+
 ## Build
 
 Linux, CMake 3.25, Ninja, GCC 15 and [vcpkg](https://vcpkg.io), as of 24 December 2026 or later:
@@ -13,7 +16,8 @@ git -C $VCPKG_ROOT pull
 cmake --workflow --preset release
 ```
 
-The first build also builds the libraries: Asio, Eigen and GoogleTest. The program is then in `build/release/apps/`.
+The first build also builds the libraries: Asio, Eigen, Glaze and GoogleTest. The program is then in
+`build/release/apps/`.
 
 ## Record
 
@@ -71,7 +75,7 @@ if (trajectory) {
 }
 ```
 
-`ec::protocol` is what the controller says. It takes the bytes of its port 8056 as they come:
+`ec::protocol` is what the controller says, and what one can say to it. It takes the bytes of port 8056 as they come:
 
 ```cpp
 #include <ec-protocol/state_decoder.hpp>
@@ -85,14 +89,30 @@ for (const ec::State& state : decoder.decode(bytes)) {  // pieces of any size
 [docs/controller.md](docs/controller.md) says what these numbers are. The joints and the flange, for example, are not
 measured: they are where the controller wants the arm to be.
 
+And it makes the lines for port 8055, where each has to be answered before the next goes out:
+
+```cpp
+#include <ec-protocol/motion.hpp>
+#include <ec-protocol/obstacle.hpp>
+
+for (const ec::Obstacle obstacle : ec::obstacles(state)) {  // what keeps the arm from moving
+    // ec::remedy(obstacle): the command that removes it, if that does not take a person
+}
+for (const ec::Command& command : ec::commands(trajectory.value())) {
+    // ec::to_line(command.request, id): the line to send
+    // ec::to_answer(line): what came back
+    // ec::confirm(command, result): whether the controller has done it
+}
+```
+
 With CMake: `add_subdirectory(ec-driver)` and link `ec::arm` or `ec::protocol`. The programs and the tests are not built
-then, and only Eigen is needed.
+then, and only Eigen and Glaze are needed.
 
 ## Layout
 
 ```
 ec-arm/        the arm as geometry
-ec-protocol/   what the controller says. No network, it takes and gives bytes
+ec-protocol/   what the controller says, and what one can say to it. No network, it takes and gives bytes
 apps/          ec-record
 docs/          the path file, the controller, and the documents that are cited
 testdata/      frames.bin: three states as the arm sent them
