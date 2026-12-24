@@ -1,0 +1,48 @@
+# File checks, and every workflow preset a developer runs, on each push and pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - run: uvx pre-commit run --all-files --show-diff-on-failure
+
+  build:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [release, host, host-clang, tidy]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          uv tool install clang-tidy==22.1.8
+          uv tool dir --bin >> "$GITHUB_PATH"
+      - name: vcpkg, as of the baseline in vcpkg.json
+        run: |
+          root="$RUNNER_TEMP/vcpkg"
+          git init -q "$root"
+          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "$root" checkout -q FETCH_HEAD
+          "$root/bootstrap-vcpkg.sh" -disableMetrics
+          echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+      - name: Libraries built by an earlier run
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{ hashFiles('vcpkg.json') }}
+      - run: cmake --workflow --preset ${{ matrix.preset }}
