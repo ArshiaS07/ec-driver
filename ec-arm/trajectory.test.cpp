@@ -27,12 +27,17 @@ using std::numbers::pi;
 
 constexpr double kDegree = pi / 180;
 
-/// One real arm.
-constexpr Geometry kArm{0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343};
+/// One real arm. The speeds and the ends of the joints are those of the data sheet.
+const Joints kSpeed = kDegree * Joints{150, 150, 190, 260, 260, 260};
+const Arm kArm{.geometry = {0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343},
+               .limits = {.lowest = Joints::Constant(-2 * pi),
+                          .highest = Joints::Constant(2 * pi),
+                          .speed = kSpeed,
+                          .acceleration = 2 * kSpeed}};
 
 /// The flange looks down, in front of the arm.
 const Joints kHome = kDegree * Joints{174, -95, 91, -86, 90, -6};
-const Eigen::Isometry3d kStart = forward(kArm, kHome);
+const Eigen::Isometry3d kStart = forward(kArm.geometry, kHome);
 
 Eigen::Isometry3d moved(double x, double y, double z) {
     return Eigen::Translation3d(x, y, z) * kStart;
@@ -43,13 +48,13 @@ Trajectory planned(const Path& path, const Joints& near = kHome) {
     auto trajectory = plan(kArm, path, near);
     EXPECT_TRUE(trajectory.has_value())
         << "refused for reason " << static_cast<int>(trajectory.error().reason) << " at "
-        << trajectory.error().at.count() << " s";
+        << trajectory.error().at.count() << " s, joint " << trajectory.error().joint;
     return std::move(trajectory).value();
 }
 
 /// Why it cannot follow this one.
-PlanError refused(const Path& path) {
-    const auto trajectory = plan(kArm, path, kHome);
+PlanError refused(const Path& path, const Arm& arm = kArm) {
+    const auto trajectory = plan(arm, path, kHome);
     EXPECT_FALSE(trajectory.has_value());
     return trajectory.error_or(PlanError{Reason::too_short});
 }
@@ -74,7 +79,7 @@ TEST(Plan, GoesStraightAndTurnsEvenly) {
     const auto trajectory = planned({{0s, kStart}, {4s, end}});
 
     for (const auto& [time, joints] : trajectory.points()) {
-        const Eigen::Isometry3d flange = forward(kArm, joints);
+        const Eigen::Isometry3d flange = forward(kArm.geometry, joints);
         const Vector3d gone = flange.translation() - kStart.translation();
         const double share = gone.dot(way) / way.squaredNorm();
         EXPECT_LT((gone - share * way).norm(), 2e-6);
@@ -90,7 +95,7 @@ TEST(Plan, GoesStraightAndTurnsEvenly) {
 TEST(Plan, TurnsInPlace) {
     const Eigen::Isometry3d turned = kStart * Eigen::AngleAxisd(0.6, Vector3d::UnitX());
     for (const auto& [time, joints] : planned({{0s, kStart}, {3s, turned}}).points()) {
-        const Eigen::Isometry3d flange = forward(kArm, joints);
+        const Eigen::Isometry3d flange = forward(kArm.geometry, joints);
         EXPECT_LT((flange.translation() - kStart.translation()).norm(), 1e-5);
     }
 }
@@ -104,7 +109,8 @@ TEST(Plan, PassesEveryWaypointInTime) {
     for (const auto& [time, flange] : path) {
         const auto& [then, joints] = at(trajectory, time);
         EXPECT_NEAR(then.count(), time.count(), 1e-9);
-        EXPECT_LT((forward(kArm, joints).translation() - flange.translation()).norm(), 1e-9);
+        EXPECT_LT((forward(kArm.geometry, joints).translation() - flange.translation()).norm(),
+                  1e-9);
     }
 }
 
@@ -125,7 +131,7 @@ TEST(Plan, DoesNotSwingPastAWaypoint) {
                     {4s, moved(0, 0, -0.100)},
                     {6s, kStart}};
     for (const auto& [time, joints] : planned(path).points()) {
-        const double height = forward(kArm, joints).translation().z();
+        const double height = forward(kArm.geometry, joints).translation().z();
         EXPECT_GT(height, kStart.translation().z() - 0.101 - 2e-6) << time.count() << " s";
         if (time >= 2s && time <= 4s) {
             EXPECT_LT(height, kStart.translation().z() - 0.100 + 2e-6) << time.count() << " s";
@@ -140,7 +146,7 @@ TEST(Plan, IsExactWhereAJointSpeedsUpEvenly) {
     Path path;
     for (const Seconds time :
          {0ms, 100ms, 250ms, 300ms, 450ms, 600ms, 640ms, 760ms, 900ms, 1000ms}) {
-        path.push_back({time, forward(kArm, joints(time))});
+        path.push_back({time, forward(kArm.geometry, joints(time))});
     }
     for (const auto& [time, planned] : planned(path).points()) {
         if (time <= 900ms) {  // then it comes to rest
@@ -183,7 +189,7 @@ TEST(Plan, HasThreePointsAtLeast) {  // the controller wants them (2.2.9.1)
 }
 
 TEST(Plan, StartsInTheNearestPosture) {
-    const auto ways = inverse(kArm, kStart);
+    const auto ways = inverse(kArm.geometry, kStart);
     ASSERT_THAT(ways, SizeIs(8));
     for (const Joints& way : ways) {
         const Joints near = way + Joints::Constant(0.1);
@@ -194,7 +200,7 @@ TEST(Plan, StartsInTheNearestPosture) {
 
 TEST(Plan, TakesARoughGuessOfTheJoints) {
     const auto trajectory = planned({{0s, kStart}, {1s, moved(0, 0, 0.01)}}, Joints::Zero());
-    EXPECT_TRUE(forward(kArm, trajectory.start()).isApprox(kStart, 1e-9));
+    EXPECT_TRUE(forward(kArm.geometry, trajectory.start()).isApprox(kStart, 1e-9));
     EXPECT_LE(farthest(trajectory.start(), Joints::Zero()), pi);
 }
 
@@ -228,10 +234,87 @@ TEST(Plan, RefusesToFoldOver) {
     after[4] = -15 * kDegree;
     after[0] += 5 * kDegree;
     const auto trajectory =
-        plan(kArm, Path{{0s, forward(kArm, before)}, {10s, forward(kArm, after)}}, before);
+        plan(kArm, Path{{0s, forward(kArm.geometry, before)}, {10s, forward(kArm.geometry, after)}},
+             before);
     ASSERT_FALSE(trajectory.has_value());
     EXPECT_EQ(trajectory.error().reason, Reason::other_posture);
     EXPECT_NEAR(trajectory.error().at.count(), 5, 0.5);
+}
+
+TEST(Plan, RefusesToGoBeyondTheEndOfAJoint) {
+    Arm arm = kArm;
+    const Path path{{0s, kStart}, {4s, moved(0, 0.2, 0)}};
+    const double end = planned(path).points().back().joints[0];
+    ASSERT_LT(end, kHome[0]);
+    arm.limits.lowest[0] = (kHome[0] + end) / 2;
+    const auto error = refused(path, arm);
+    EXPECT_EQ(error.reason, Reason::joint_limit);
+    EXPECT_EQ(error.joint, 0);
+    EXPECT_NEAR(error.at.count(), 2, 0.3);
+
+    arm = kArm;
+    arm.limits.highest[2] = kHome[2] - 0.1;
+    EXPECT_EQ(refused(path, arm).reason, Reason::joint_limit);
+    EXPECT_EQ(refused(path, arm).joint, 2);
+}
+
+/// The largest speed of this joint between two points of the trajectory, rad/s.
+double top_speed(const Trajectory& trajectory, Eigen::Index joint) {
+    return std::ranges::max(
+        trajectory.points() | std::views::adjacent_transform<2>([&](const auto& a, const auto& b) {
+            return std::abs(b.joints[joint] - a.joints[joint]) / (b.time - a.time).count();
+        }));
+}
+
+/// The largest acceleration of this joint, rad/s^2. The arm rests before it starts and after it ends.
+double top_acceleration(const Trajectory& trajectory, Eigen::Index joint) {
+    const double step = (trajectory.points()[1].time - trajectory.points()[0].time).count();
+    std::vector<double> angles{trajectory.start()[joint]};
+    for (const auto& point : trajectory.points()) {
+        angles.push_back(point.joints[joint]);
+    }
+    angles.push_back(angles.back());
+    return std::ranges::max(angles |
+                            std::views::adjacent_transform<3>([&](double a, double b, double c) {
+                                return std::abs(c - 2 * b + a) / (step * step);
+                            }));
+}
+
+TEST(Plan, HoldsTheLimitsOfEveryJoint) {
+    // It moves from 2 s to 4 s.
+    const Eigen::Isometry3d end =
+        moved(0.03, 0.08, 0.06) * Eigen::AngleAxisd(0.4, Vector3d::UnitX());
+    const Path path{{0s, kStart}, {2s, kStart}, {4s, end}, {6s, end}};
+    const auto trajectory = planned(path);
+    for (std::size_t joint = 0; joint < 6; ++joint) {
+        const auto j = static_cast<Eigen::Index>(joint);
+        Arm arm = kArm;
+        arm.limits.speed[j] = 1.01 * top_speed(trajectory, j);
+        arm.limits.acceleration[j] = 1.01 * top_acceleration(trajectory, j);
+        EXPECT_TRUE(plan(arm, path, kHome).has_value()) << "joint " << joint;
+
+        arm.limits.speed[j] = 0.99 * top_speed(trajectory, j);
+        const auto fast = refused(path, arm);
+        EXPECT_EQ(fast.reason, Reason::too_fast);
+        EXPECT_EQ(fast.joint, joint);
+        EXPECT_NEAR(fast.at.count(), 3, 1);
+
+        arm.limits.speed = kArm.limits.speed;
+        arm.limits.acceleration[j] = 0.99 * top_acceleration(trajectory, j);
+        const auto sudden = refused(path, arm);
+        EXPECT_EQ(sudden.reason, Reason::too_sudden);
+        EXPECT_EQ(sudden.joint, joint);
+        EXPECT_NEAR(sudden.at.count(), 3, 1);
+    }
+}
+
+TEST(Plan, RefusesToStartOrToStopTooSuddenly) {
+    const auto start = refused({{0s, kStart}, {1s, moved(0, 0.1, 0)}, {3s, moved(0, 0.2, 0)}});
+    EXPECT_EQ(start.reason, Reason::too_sudden);
+    EXPECT_EQ(start.at, 0s);
+    const auto stop = refused({{0s, kStart}, {2s, moved(0, 0.1, 0)}, {3s, moved(0, 0.2, 0)}});
+    EXPECT_EQ(stop.reason, Reason::too_sudden);
+    EXPECT_EQ(stop.at, 3s);
 }
 
 }  // namespace

@@ -138,16 +138,56 @@ std::vector<JointPoint> sampled(std::span<const JointPoint> points) {
     return samples;
 }
 
+/// The first joint for which `broken` says yes.
+std::optional<std::size_t> which_joint(std::predicate<Eigen::Index> auto broken) {
+    const auto all = std::views::iota(Eigen::Index{0}, Joints::RowsAtCompileTime);
+    const auto found = std::ranges::find_if(all, broken);
+    return found == all.end() ? std::nullopt : std::optional<std::size_t>(*found);
+}
+
+std::expected<std::vector<JointPoint>, PlanError> checked(const Limits& limits,
+                                                          std::vector<JointPoint> points) {
+    const auto above = [](const Joints& value, const Joints& limit) {
+        return which_joint([&](Eigen::Index j) { return std::abs(value[j]) > limit[j]; });
+    };
+    for (const auto& [time, joints] : points) {
+        const auto outside = which_joint([&](Eigen::Index j) {
+            return joints[j] < limits.lowest[j] || joints[j] > limits.highest[j];
+        });
+        if (outside) {
+            return std::unexpected(PlanError{Reason::joint_limit, time, *outside});
+        }
+    }
+    for (const auto& [from, to] : points | std::views::adjacent<2>) {
+        if (const auto joint = above(mean_speed(from, to), limits.speed)) {
+            return std::unexpected(PlanError{Reason::too_fast, from.time, *joint});
+        }
+    }
+    const Seconds step = points[1].time - points[0].time;
+    std::vector<JointPoint> resting{{-step, points.front().joints}};  // as before it starts
+    resting.append_range(points);
+    resting.push_back({points.back().time + step, points.back().joints});  // and after it ends
+    for (const auto& [before, now, after] : resting | std::views::adjacent<3>) {
+        const Joints change = mean_speed(now, after) - mean_speed(before, now);
+        const double time = (after.time - before.time).count() / 2;
+        if (const auto joint = above(change / time, limits.acceleration)) {
+            return std::unexpected(PlanError{Reason::too_sudden, now.time, *joint});
+        }
+    }
+    return points;
+}
+
 }  // namespace
 
-std::expected<Trajectory, PlanError> plan(const Geometry& arm, std::span<const Waypoint> path,
+std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
                                           const Joints& near) {
     if (const auto mistake = first_mistake(path)) {
         return std::unexpected(*mistake);
     }
-    return solved(arm, filled(path), near).transform(sampled).transform([](auto points) {
-        return Trajectory(std::move(points));
-    });
+    return solved(arm.geometry, filled(path), near)
+        .transform(sampled)
+        .and_then([&](auto points) { return checked(arm.limits, std::move(points)); })
+        .transform([](auto points) { return Trajectory(std::move(points)); });
 }
 
 }  // namespace ec
