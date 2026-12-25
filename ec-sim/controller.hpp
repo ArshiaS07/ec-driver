@@ -33,7 +33,7 @@ public:
     const Arm& arm() const { return arm_; }
     State state(Time now) const;
 
-    // What a program can tell it, or ask
+    // What a program can tell it, or ask. That the key is at remote has been looked at before
     Done switch_servos(bool on, Time now);
     bool brakes_open(Time now) const { return brakes_open_.at(now); }
     Done synchronise(Time now);

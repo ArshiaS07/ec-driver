@@ -76,14 +76,14 @@ Activity Controller::activity(Time now) const {
 }
 
 bool Controller::ready(Time now) const {
-    return key_ == Key::remote && servos_.at(now) && activity(now) == Activity::still;
+    return servos_.at(now) && activity(now) == Activity::still;
 }
 
 Done Controller::switch_servos(bool on, Time now) {
-    if (emergency_stop_ || alarm_ || (on && collision_)) {
+    if (alarm_ || (on && collision_)) {
         return std::unexpected("Failed to set servo state value, robot is not in stop state.");
     }
-    if (on && !synchronised_.at(now)) {
+    if (!synchronised_.at(now)) {
         return std::unexpected(
             "Failed to set servo state value, robot is not sync, please sync first.");
     }
@@ -97,7 +97,7 @@ Done Controller::switch_servos(bool on, Time now) {
 }
 
 Done Controller::synchronise(Time now) {
-    if (emergency_stop_ || alarm_ || !brakes_open(now)) {
+    if (!brakes_open(now)) {
         return std::unexpected("Failed to sync motor status, the brake of robot is not opened.");
     }
     synchronised_.turn(true, now, kSynchronising);
