@@ -10,6 +10,7 @@
 
 #include <Eigen/Geometry>
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -474,17 +475,27 @@ TEST_F(AnArm, IsNotUploadedToAfterAStopRequest) {
 
 TEST_F(AnArm, HearsAStopWhileItsStartHasNoAnswer) {
     std::stop_source stop;
+    std::atomic<bool> told_before = false;
+    std::optional<Clock::time_point> answer;
     change = [&](const std::string& call, Reply& reply) {
-        if (call == "moveByJoint") {
+        if (call == "start_trajectory") {
             reply.after = 280ms;
+            answer = Clock::now() + reply.after;
+        } else if (call == "stop_trajectory" && !told_before) {
+            told_before = Clock::now() < answer;
         }
     };
     PoweredRobot arm = powered();
-    const auto asking = on_the_way([&] { stop.request_stop(); });
-    expect_error(arm.move(JointMove{kFar, 1}, stop.get_token()), Error::Kind::stopped,
+    const auto asking = std::jthread([&] {
+        while (state().activity != Activity::moving) {
+            std::this_thread::sleep_for(1ms);
+        }
+        stop.request_stop();
+    });
+    expect_error(arm.move(there_and_back(0.2, 3s), stop.get_token()), Error::Kind::stopped,
                  "asked to stop");
+    EXPECT_TRUE(told_before);
     EXPECT_EQ(state().activity, Activity::still);
-    EXPECT_LT(farthest(state().commanded, kHome), 6 * kDegree) << "it was told at once";
 }
 
 TEST_F(AnArm, IsStoppedAgainIfItBeginsAfterAll) {
@@ -587,9 +598,7 @@ TEST_P(AMishap, EndsTheMotionWithTheServosOff) {
         expect_error(arm.move(there_and_back(0.2, 3s), {}), GetParam().kind, GetParam().words);
         EXPECT_NE(state().activity, Activity::moving);
     }
-    if (GetParam().name != "Key") {  // then the controller refuses it
-        EXPECT_FALSE(state().servos_on);
-    }
+    EXPECT_FALSE(state().servos_on);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -636,7 +645,7 @@ TEST_F(AnArm, IsToldToStopWhenItCanNoLongerBeSeen) {
     EXPECT_EQ(moved.error().message,
               "the controller closed the connection; and the arm may still move");
     EXPECT_THAT(told, Contains(HasSubstr(R"("stop")")).Times(1)) << "again would not help";
-    std::this_thread::sleep_for(200ms);
+    std::this_thread::sleep_for(300ms);
     EXPECT_EQ(state().activity, Activity::still);
 }
 

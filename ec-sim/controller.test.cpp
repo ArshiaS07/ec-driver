@@ -139,7 +139,7 @@ TEST_F(TheController, HasMotorsThatFollowTheCommand) {
         now += 1ms;
     }
 
-    now += 19ms;
+    now += 21ms;
     EXPECT_EQ(state().speed, Joints::Zero());
     now += 2ms;
     EXPECT_LT(farthest(state().speed, Joints::Constant(0.1)), 1e-9);  // rad/s
@@ -149,7 +149,7 @@ TEST_F(TheController, FollowsAnUploadedPath) {
     upload(kPath);
     EXPECT_EQ(it.check_upload(now), Upload::good);
     EXPECT_TRUE(it.start_trajectory(1, now));
-    now += 2020ms;  // it needs 20 ms to begin
+    now += 2s + 10ms + 3 * 55us;  // so long it takes to begin
     EXPECT_EQ(activity(), Activity::moving);
     EXPECT_LT(farthest(joints(), kPath[1].joints), 1e-9);
     EXPECT_FALSE(it.start_upload(3, now)) << "it is on the last one";
@@ -157,6 +157,19 @@ TEST_F(TheController, FollowsAnUploadedPath) {
     EXPECT_EQ(activity(), Activity::still);
     EXPECT_LT(farthest(joints(), kAway), 1e-12);
     EXPECT_FALSE(it.start_trajectory(1, now)) << "it is not at the beginning";
+}
+
+TEST_F(TheController, NeedsLongerToBeginALongPath) {
+    std::vector<JointPoint> points;
+    for (int i = 0; i < 2001; ++i) {
+        points.push_back({i * 20ms, kHome - Joints::Constant(1e-4 * i)});
+    }
+    upload(points);
+    EXPECT_TRUE(it.start_trajectory(1, now));
+    now += 100ms;
+    EXPECT_EQ(joints(), kHome);
+    now += 40ms;
+    EXPECT_NE(joints(), kHome);
 }
 
 TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
@@ -222,14 +235,38 @@ TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
     EXPECT_EQ(activity(), Activity::still);
 }
 
+TEST_F(TheController, NeverBeginsIfTheStopComesFirst) {
+    move();
+    now += 260ms;
+    EXPECT_EQ(activity(), Activity::still) << "so long it takes to begin";
+    it.stop(now);
+    now += 1min;
+    EXPECT_EQ(joints(), kHome);
+}
+
+TEST_F(TheController, GoesOnForAMomentWithoutItsKey) {
+    upload({{0s, kHome}, {10s, kAway}});
+    ASSERT_TRUE(it.start_trajectory(1, now));
+    now += 5s;
+    const Joints here = joints();
+    it.turn_key(Key::teach, now);
+    now += 99ms;
+    EXPECT_TRUE(state().servos_on);
+    EXPECT_LT(farthest(joints(), here + (kAway - kHome) * 0.0099), 1e-9) << "as fast as before";
+    now += 1ms;
+    EXPECT_FALSE(state().servos_on);
+    EXPECT_EQ(activity(), Activity::moving);
+    now += 40ms;
+    EXPECT_EQ(activity(), Activity::still);
+}
+
 TEST_F(TheController, PausesAndGoesOn) {
     it.pause(now);
     EXPECT_EQ(activity(), Activity::still) << "there is nothing to pause";
     move();
     now += 500ms;
     it.pause(now);
-    now += 1s;
-    EXPECT_EQ(activity(), Activity::paused);
+    EXPECT_EQ(activity(), Activity::paused) << "it stands at once";
     EXPECT_FALSE(move());
     const Joints here = joints();
     now += 1min;
@@ -279,7 +316,7 @@ TEST_P(AFault, EndsTheMotion) {
 INSTANTIATE_TEST_SUITE_P(
     All, AFault,
     testing::Values(Fault{"Key", [](Controller& it, Time when) { it.turn_key(Key::teach, when); },
-                          Activity::still, true},
+                          Activity::still, false},
                     Fault{"Servos",
                           [](Controller& it, Time when) { it.switch_servos(false, when); },
                           Activity::still, false},

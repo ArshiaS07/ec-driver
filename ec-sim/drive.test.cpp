@@ -97,24 +97,33 @@ Drive steady() {
     return along({{0s, kFrom}, {10s, kTo}}, 1, kBegin);
 }
 
+constexpr Braking kBraking{.lag = 50ms, .ramp = 100ms};
+
 TEST(Drive, BrakesOnItsWay) {
     Drive drive = steady();
-    drive.brake(kBegin + 5s);
-    drive.brake(kBegin + 5050ms);  // the second one changes nothing
+    drive.brake(kBegin + 5s, kBraking);
+    drive.brake(kBegin + 5050ms, {});  // the second one changes nothing
 
     EXPECT_DOUBLE_EQ(part(drive, kBegin + 4s), 0.4);
-    EXPECT_TRUE(drive.moving(kBegin + 5144ms));
-    EXPECT_FALSE(drive.moving(kBegin + 5145ms));
-    EXPECT_NEAR(part(drive, kBegin + 5145ms), 0.5 + 0.0145 / 2, 1e-9);
-    EXPECT_NEAR(part(drive, kBegin + 1h), 0.5 + 0.0145 / 2, 1e-9);
-    for (Time t = kBegin + 5s; t < kBegin + 5200ms; t += 1ms) {
-        EXPECT_GE(part(drive, t + 1ms), part(drive, t));
-    }
+    EXPECT_NEAR(part(drive, kBegin + 5050ms), 0.505, 1e-9) << "as fast as before";
+    EXPECT_NEAR(part(drive, kBegin + 5100ms), 0.505 + 0.01 * 3 / 8, 1e-9) << "half way down";
+    EXPECT_TRUE(drive.moving(kBegin + 5149ms));
+    EXPECT_FALSE(drive.moving(kBegin + 5150ms));
+    EXPECT_NEAR(part(drive, kBegin + 5150ms), 0.51, 1e-9);
+    EXPECT_NEAR(part(drive, kBegin + 1h), 0.51, 1e-9);
+}
+
+TEST(Drive, StandsAtOnceWithoutARamp) {
+    Drive drive = steady();
+    drive.brake(kBegin + 5s, {});
+    EXPECT_TRUE(drive.moving(kBegin + 4999ms));
+    EXPECT_FALSE(drive.moving(kBegin + 5s));
+    EXPECT_NEAR(part(drive, kBegin + 1h), 0.5, 1e-9);
 }
 
 TEST(Drive, NeverBeginsIfItBrakesBefore) {
     Drive drive = steady();
-    drive.brake(kBegin - 1ms);
+    drive.brake(kBegin - 1ms, kBraking);
 
     EXPECT_FALSE(drive.moving(kBegin + 1ms));
     EXPECT_EQ(part(drive, kBegin + 1h), 0);
@@ -122,13 +131,13 @@ TEST(Drive, NeverBeginsIfItBrakesBefore) {
 
 TEST(Drive, GoesOnFromWhereItStands) {
     Drive drive = steady();
-    drive.brake(kBegin + 5s);
+    drive.brake(kBegin + 5s, kBraking);
     drive.go_on(kBegin + 1min);
 
-    EXPECT_NEAR(part(drive, kBegin + 1min), 0.5 + 0.0145 / 2, 1e-9);
-    EXPECT_NEAR(part(drive, kBegin + 1min + 1s), 0.6 + 0.0145 / 2, 1e-9);
-    EXPECT_TRUE(drive.moving(kBegin + 1min + 4927ms));
-    EXPECT_FALSE(drive.moving(kBegin + 1min + 4928ms));
+    EXPECT_NEAR(part(drive, kBegin + 1min), 0.51, 1e-9);
+    EXPECT_NEAR(part(drive, kBegin + 1min + 1s), 0.61, 1e-9);
+    EXPECT_TRUE(drive.moving(kBegin + 1min + 4899ms));
+    EXPECT_FALSE(drive.moving(kBegin + 1min + 4900ms));
     EXPECT_LT(farthest(drive.joints(kBegin + 1h), kTo), 1e-12);
 }
 

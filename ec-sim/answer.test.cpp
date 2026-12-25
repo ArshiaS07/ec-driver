@@ -201,7 +201,7 @@ TEST_F(Asked, FollowsAPath) {
     EXPECT_TRUE(does(calls::end_upload()));
     EXPECT_TRUE(does(calls::check_upload()));
     EXPECT_TRUE(does(calls::start_trajectory(3)));
-    now += 520ms;
+    now += 500ms + 10ms + 3 * 55us;  // the last two until it begins
     EXPECT_EQ(to({"getRobotState"}), "3");
     EXPECT_TRUE(it.state(now).commanded.isApprox(path[1].joints, 1e-9));
     EXPECT_TRUE(does(calls::stop_trajectory()));

@@ -5,13 +5,6 @@
 #include <utility>
 
 namespace ec::sim {
-namespace {
-
-/// From full speed to a stand. J1 to J3 need this for an emergency stop (user manual 7.4, tables
-/// 7-4 and 7-5).
-constexpr Seconds kBraking{0.145};
-
-}  // namespace
 
 Drive::Drive(Way way, Seconds length, Time begin)
     : way_(std::move(way)), length_(length), begin_(begin) {
@@ -20,9 +13,9 @@ Drive::Drive(Way way, Seconds length, Time begin)
 Seconds Drive::covered(Time now) const {
     const Time full_speed_until = brake_ ? std::min(now, *brake_) : now;
     Seconds way = std::max(Seconds(full_speed_until - begin_), Seconds(0));
-    if (brake_ && now > *brake_ && *brake_ > begin_) {  // the speed goes down evenly
-        const double part = std::min((now - *brake_) / kBraking, 1.0);
-        way += (part - part * part / 2) * kBraking;
+    if (brake_ && now > *brake_ && *brake_ > begin_ && ramp_ > Seconds(0)) {
+        const double part = std::min((now - *brake_) / ramp_, 1.0);
+        way += (part - part * part / 2) * ramp_;
     }
     return std::min(before_ + way, length_);
 }
@@ -32,13 +25,14 @@ Joints Drive::joints(Time now) const {
 }
 
 bool Drive::moving(Time now) const {
-    const bool stands = brake_ && (*brake_ <= begin_ || now >= *brake_ + kBraking);
+    const bool stands = brake_ && (*brake_ <= begin_ || now >= *brake_ + ramp_);
     return now >= begin_ && covered(now) < length_ && !stands;
 }
 
-void Drive::brake(Time now) {
+void Drive::brake(Time now, const Braking& how) {
     if (!brake_) {
-        brake_ = now;
+        brake_ = now > begin_ ? now + how.lag : now;
+        ramp_ = how.ramp;
     }
 }
 

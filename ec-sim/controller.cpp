@@ -9,16 +9,24 @@ namespace {
 
 using namespace std::chrono_literals;
 
-/// How long after the command the motors turn (docs/controller.md).
-constexpr auto kMotorDelay = 21ms;
+// From a call until the state shows what it does, as it was with the real one (docs/controller.md).
+// There the answer comes at about the same time, here it comes at once. So a program that counts on
+// the answer alone fails.
+constexpr auto kServosOn = 110ms;      // 35 to 180 ms
+constexpr auto kServosOff = 10ms;      // 9 ms most often, 106 ms once
+constexpr auto kSynchronising = 40ms;  // measured once
+constexpr auto kOpening = 4200ms;      // of all brakes after an emergency stop: 4.0 to 4.5 s
+constexpr auto kJointMoveAfter = 270ms;
+constexpr auto kPathAfter = 10ms;  // and so much for each of its points:
+constexpr auto kPathPoint = 55us;
 
-/// From clearing the alarm of an emergency stop until all brakes are open: 4.0 to 4.2 s once, and 4.0
-/// to 4.5 s another time.
-constexpr auto kOpening = 4200ms;
+/// How long after the command the motors turn: 22.3 to 22.9 ms.
+constexpr auto kMotorDelay = 22ms;
 
-// Nobody has measured these on the real one. A program must not count on them being 0.
-constexpr auto kSwitching = 100ms;  // from the call until the state shows the servos on, or off
-constexpr auto kStarting = 20ms;    // from the call until the arm moves
+// How the real arm came to a stand
+constexpr Braking kStopping{.lag = 35ms, .ramp = 200ms};    // after 0.10 to 0.16 s of its way
+constexpr Braking kWithoutKey{.lag = 100ms, .ramp = 40ms};  // its servos go off after the lag
+constexpr Braking kAtOnce{};  // in a pause and in an emergency stop, seen only at 3 mm/s
 
 /// How near each joint has to be to the first point of a path. The real one took 0.0004 degrees and
 /// refused 0.0046.
@@ -80,8 +88,9 @@ Done Controller::switch_servos(bool on, Time now) {
             "Failed to set servo state value, robot is not sync, please sync first.");
     }
     if (servos_.wanted() != on) {
-        servos_.turn(on, now, kSwitching);
-        drive_.brake(now);
+        const auto after = on ? kServosOn : kServosOff;
+        servos_.turn(on, now, after);
+        drive_.brake(now, {.lag = after});  // the brakes stop it when they are off
         paused_ = false;
     }
     return {};
@@ -91,7 +100,7 @@ Done Controller::synchronise(Time now) {
     if (emergency_stop_ || alarm_ || !brakes_open(now)) {
         return std::unexpected("Failed to sync motor status, the brake of robot is not opened.");
     }
-    synchronised_.turn(true, now, kSwitching);
+    synchronised_.turn(true, now, kSynchronising);
     return {};
 }
 
@@ -115,13 +124,13 @@ Done Controller::move_joints(const Joints& to, double speed, Time now) {
     if (!ready(now)) {
         return std::unexpected("Current status not allowed moveByJoint");
     }
-    start(joint_move(drive_.joints(now), to, speed, arm_.limits, now + kStarting), false);
+    start(joint_move(drive_.joints(now), to, speed, arm_.limits, now + kJointMoveAfter), false);
     return {};
 }
 
 void Controller::stop(Time now) {
     if (!on_trajectory_) {
-        drive_.brake(now);
+        drive_.brake(now, kStopping);
         paused_ = false;
     }
 }
@@ -169,13 +178,14 @@ Done Controller::start_trajectory(double rate, Time now) {
     if ((points_.front().joints - drive_.joints(now)).cwiseAbs().maxCoeff() > kThere) {
         return std::unexpected("current position does not coincide with the track start point");
     }
-    start(along(points_, rate, now + kStarting), true);
+    const auto begin = now + kPathAfter + points_.size() * kPathPoint;
+    start(along(points_, rate, begin), true);
     return {};
 }
 
 void Controller::stop_trajectory(Time now) {
     if (on_trajectory_) {
-        drive_.brake(now);
+        drive_.brake(now, kStopping);
         paused_ = false;
     }
 }
@@ -183,14 +193,15 @@ void Controller::stop_trajectory(Time now) {
 void Controller::turn_key(Key key, Time now) {
     key_ = key;
     if (key != Key::remote) {
-        drive_.brake(now);
+        drive_.brake(now, kWithoutKey);
         paused_ = false;
+        servos_.turn(false, now, kWithoutKey.lag);
     }
 }
 
 void Controller::pause(Time now) {
     if (drive_.moving(now)) {
-        drive_.brake(now);
+        drive_.brake(now, kAtOnce);
         paused_ = true;
     }
 }
@@ -213,13 +224,13 @@ void Controller::release_emergency_stop() {
 }
 
 void Controller::collide(Time now) {
-    drive_.brake(now);
+    drive_.brake(now, kAtOnce);
     paused_ = false;
     collision_ = true;
 }
 
 void Controller::raise_alarm(Time now) {
-    drive_.brake(now);
+    drive_.brake(now, kAtOnce);
     paused_ = false;
     alarm_ = true;
     servos_.turn(false, now);
