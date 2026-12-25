@@ -99,8 +99,10 @@ ec-record 192.168.1.200 arm.bsr
 ```
 
 It only listens. Other programs can listen at the same time, and move the arm. **Start it first:** beside other programs
-some states come 9 ms late, and fewer of them do for the one that connected first. The time in each state stays right. An
-hour takes 440 MB. If the connection ends, the recording ends too, with exit code 1. What came before is in the file.
+some states come 9 ms late, and fewer of them do for the one that connected first. The time in each state stays right.
+That is so even if the PC is too busy to listen: beside a large build, states were read up to 3 s late, and none was
+missing. An hour takes 440 MB. If the connection ends, the recording ends too, with exit code 1. What came before is in
+the file.
 
 The file is one of [pl-record](https://github.com/ArshiaS07/pl-record), whose library `pl::record` reads it.
 `ec::StateDecoder` turns the bytes into states of the arm:
