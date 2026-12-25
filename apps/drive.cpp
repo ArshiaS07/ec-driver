@@ -26,13 +26,27 @@ std::string name_of(const Motion& motion) {
     return "on the joint move";
 }
 
-/// Says it at once when the arm can no longer be seen. Whoever has a hand at the emergency stop must
-/// not wait for what the library still tries.
+/// Says at once that the arm pauses, that it goes on, or that it can no longer be seen. Whoever has a
+/// hand at the emergency stop must not wait for what the library still tries.
 std::jthread lookout(const Monitor& monitor) {
     return std::jthread([monitor](const std::stop_token& over) {
-        const auto never = [](const State&) { return false; };
-        if (monitor.wait_for(never, over).error().kind == Error::Kind::connection) {
-            std::cerr << "The arm is out of sight. If it moves, press the emergency stop.\n";
+        for (Activity before = Activity::still;;) {
+            const auto changes = [&](const State& now) { return now.activity != before; };
+            const auto now = monitor.wait_for(changes, over);
+            if (!now) {
+                if (now.error().kind == Error::Kind::connection) {
+                    std::cerr
+                        << "The arm is out of sight. If it moves, press the emergency stop.\n";
+                }
+                return;
+            }
+            if (now->activity == Activity::paused) {
+                std::cerr << "The arm pauses. On a path the call resume_trajectory lets it go on. "
+                             "Ctrl-C ends the motion.\n";
+            } else if (before == Activity::paused && now->activity == Activity::moving) {
+                std::cerr << "The arm goes on.\n";
+            }
+            before = now->activity;
         }
     });
 }
@@ -66,6 +80,9 @@ void drive(Robot& robot, const std::vector<Motion>& motions, bool yes) {
     for (const Obstacle obstacle : obstacles(before)) {
         if (!remedy(obstacle)) {
             throw std::runtime_error(std::format("{}, so nothing was sent", describe(obstacle)));
+        }
+        if (obstacle != Obstacle::servos_off) {
+            std::println("{}, so that is put right first", describe(obstacle));
         }
     }
     if (!yes && !agreed("Move the arm, with a hand at the emergency stop?")) {

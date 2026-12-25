@@ -115,6 +115,27 @@ TEST_F(EcMove, SendsNothingWhenItTakesAPersonFirst) {
     EXPECT_THAT(changes(), IsEmpty());
 }
 
+TEST_F(EcMove, SaysWhatItPutsRightFirst) {
+    simulator.with([](sim::Controller& it, sim::Time now) { it.raise_alarm(now); });
+    Running program = move({"--joint", "6", "--by", "1"}, Console::person);
+    ASSERT_TRUE(program.says("[y/N] "));
+    EXPECT_THAT(program.output(), HasSubstr("the controller has an alarm, so that is put right"));
+    EXPECT_THAT(program.output(), Not(HasSubstr("the servos are off")));
+    program.type("y\n");
+    EXPECT_EQ(program.exit_code(), 0) << program.output();
+}
+
+TEST_F(EcMove, SaysThatTheArmPausesAndGoesOn) {
+    Running program = move({"--joint", "1", "--by", "-5", "--yes"});
+    ASSERT_TRUE(is_on_its_way());
+    simulator.with([](sim::Controller& it, sim::Time now) { it.pause(now); });
+    EXPECT_TRUE(program.says("The arm pauses."));
+    EXPECT_THAT(program.errors(), Not(HasSubstr("The arm goes on.")));
+    simulator.with([](sim::Controller& it, sim::Time now) { it.go_on(now); });
+    EXPECT_TRUE(program.says("The arm goes on."));
+    EXPECT_EQ(program.exit_code(), 0) << program.errors();
+}
+
 struct Interruption {
     std::string name;
     std::function<void(Running&)> happens;
