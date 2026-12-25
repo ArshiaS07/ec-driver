@@ -31,6 +31,12 @@ struct Arm {
     Limits limits;
 };
 
+/// An EC66 as it is drawn (user manual 3.1.2.2), with the speeds of its data sheet. A real arm is off
+/// by up to a millimetre per length. The joints turn once around in each direction, but J3 by 160
+/// degrees as in the maker's own model for ROS. Nobody says how quickly a joint may change its
+/// speed: here it takes half a second to the highest.
+Arm ec66();
+
 /// Where the flange is to be, and when. Between two of them it goes straight and turns evenly. The
 /// same pose twice is a pause.
 struct Waypoint {

@@ -329,4 +329,18 @@ TEST(APlanError, IsPutInWords) {
               "at 8.42 s J2 would have to change its speed too suddenly");
 }
 
+TEST(Ec66, IsNearlyTheRealArm) {
+    const auto [geometry, limits] = ec66();
+    EXPECT_NEAR(geometry.d1, kArm.geometry.d1, 1.2e-3);
+    EXPECT_NEAR(geometry.a2, kArm.geometry.a2, 1.2e-3);
+    EXPECT_NEAR(geometry.a3, kArm.geometry.a3, 1.2e-3);
+    EXPECT_NEAR(geometry.d4, kArm.geometry.d4, 1.2e-3);
+    EXPECT_NEAR(geometry.d5, kArm.geometry.d5, 1.2e-3);
+    EXPECT_NEAR(geometry.d6, kArm.geometry.d6, 1.2e-3);
+    EXPECT_TRUE(limits.speed.isApprox(kSpeed));
+    EXPECT_TRUE(limits.highest.isApprox(kDegree * Joints{360, 360, 160, 360, 360, 360}));
+    EXPECT_TRUE(limits.lowest.isApprox(-limits.highest));
+    EXPECT_TRUE(limits.acceleration.isApprox(2 * kSpeed));
+}
+
 }  // namespace

@@ -200,6 +200,16 @@ std::string describe(const PlanError& error) {
     std::unreachable();
 }
 
+Arm ec66() {
+    const Joints speed = kDegree * Joints{150, 150, 190, 260, 260, 260};
+    const Joints turn = kDegree * Joints{360, 360, 160, 360, 360, 360};
+    return {.geometry = {0.096, 0.418, 0.398, 0.122, 0.098, 0.089},
+            .limits = {.lowest = -turn,
+                       .highest = turn,
+                       .speed = speed,
+                       .acceleration = speed / Seconds(0.5).count()}};
+}
+
 std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
                                           const Joints& near) {
     if (const auto mistake = first_mistake(path)) {
