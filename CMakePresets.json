@@ -37,6 +37,12 @@
       "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
     },
     {
+      "name": "host-tsan",
+      "displayName": "Clang, ThreadSanitizer, tests",
+      "inherits": "host-clang",
+      "cacheVariables": { "EC_SANITIZERS": "thread" }
+    },
+    {
       "name": "tidy",
       "displayName": "Clang, clang-tidy on every file",
       "inherits": "base",
@@ -51,6 +57,7 @@
     { "name": "release", "configurePreset": "release" },
     { "name": "host", "configurePreset": "host" },
     { "name": "host-clang", "configurePreset": "host-clang" },
+    { "name": "host-tsan", "configurePreset": "host-tsan" },
     { "name": "tidy", "configurePreset": "tidy" }
   ],
   "testPresets": [
@@ -61,7 +68,8 @@
       "execution": { "noTestsAction": "error" }
     },
     { "name": "host", "inherits": "release", "configurePreset": "host" },
-    { "name": "host-clang", "inherits": "release", "configurePreset": "host-clang" }
+    { "name": "host-clang", "inherits": "release", "configurePreset": "host-clang" },
+    { "name": "host-tsan", "inherits": "release", "configurePreset": "host-tsan" }
   ],
   "workflowPresets": [
     {
@@ -86,6 +94,14 @@
         { "type": "configure", "name": "host-clang" },
         { "type": "build", "name": "host-clang" },
         { "type": "test", "name": "host-clang" }
+      ]
+    },
+    {
+      "name": "host-tsan",
+      "steps": [
+        { "type": "configure", "name": "host-tsan" },
+        { "type": "build", "name": "host-tsan" },
+        { "type": "test", "name": "host-tsan" }
       ]
     },
     {
