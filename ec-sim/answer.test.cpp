@@ -120,7 +120,8 @@ TEST_F(Asked, WantsItsParametersAsInTheManual) {
     EXPECT_TRUE(refuses({"set_servo_status", R"({"status":2})"}));
     EXPECT_TRUE(refuses({"moveByJoint", R"({"targetPos":[0,-90,0,-90,90,0],"speed":0})"}));
     EXPECT_TRUE(refuses({"moveByJoint", R"({"targetPos":[0,-90,0,-90,90,0,0],"speed":1})"}));
-    EXPECT_TRUE(refuses({"start_trajectory", R"({"speed_percent":0})"}));
+    EXPECT_THAT(to({"start_trajectory", R"({"speed_percent":0})"}).error().message,
+                HasSubstr("speed_percent is out of range"));
     EXPECT_TRUE(refuses({"push_pos", R"({"timestamp":-1,"pos":[0,-90,0,-90,90,0]})"}));
 
     const Request upload = calls::start_upload(3, kHome).request;
@@ -288,7 +289,8 @@ TEST_F(Asked, ChangesNothingUnlessTheKeyIsAtRemote) {
          {calls::switch_servos(false), calls::synchronise(), calls::clear_alarm(),
           calls::clear_collision(), calls::move_joints(kNear, 1), calls::stop(),
           calls::start_upload(3, kHome), calls::add_point({0s, kHome}), calls::end_upload(),
-          calls::start_trajectory(3), calls::stop_trajectory()}) {
+          calls::start_trajectory(3), calls::stop_trajectory(), Command{{"resume_trajectory"}},
+          Command{{"setSpeed", R"({"value":50})"}}}) {
         const auto result = to(command.request);
         ASSERT_FALSE(result.has_value()) << command.request.method;
         EXPECT_THAT(result.error().message, HasSubstr("remote mode"));

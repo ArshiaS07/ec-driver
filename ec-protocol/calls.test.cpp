@@ -98,6 +98,7 @@ TEST(Calls, GivePoses) {
         ASSERT_TRUE(pose.has_value()) << pose.error().message;
         EXPECT_TRUE(pose->isApprox(to_pose(numbers), 1e-12));
         EXPECT_FALSE(question.read("[10,20,30]").has_value());
+        EXPECT_FALSE(question.read("[10,20,30,0.1,0.2,0.3,0.4]").has_value());
         EXPECT_FALSE(question.read("false").has_value());
     }
 }

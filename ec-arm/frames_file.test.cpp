@@ -75,6 +75,12 @@ INSTANTIATE_TEST_SUITE_P(
         Mistake{"MissingNumber", ", z: 0.000000}", "}", "missing_key"},
         Mistake{"Word", "z: 0.000000}", "z: up}", "parse_number_failure"},
         Mistake{"NoNumber", "z: 0.000000}", "z: .nan}", "every position has to be a number"},
+        Mistake{"NoNumberInTheWork",
+                "work:  # seen from the base of the arm\n"
+                "  position: {x: 0.000000",
+                "work:\n"
+                "  position: {x: .inf",
+                "every position has to be a number"},
         Mistake{"Turn", "w: 1.000000000", "w: 0.998", "tool: the orientation is not a unit"},
         Mistake{"NoTurn", "w: 1.000000000", "w: .nan", "tool: the orientation is not a unit"},
         Mistake{"TurnOfTheWork",

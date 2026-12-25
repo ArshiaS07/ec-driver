@@ -72,11 +72,12 @@ TEST(ANewController, NeedsAMomentToSwitchTheServos) {
     EXPECT_TRUE(it.switch_servos(true, now));
     EXPECT_FALSE(it.state(now).servos_on);
     EXPECT_FALSE(it.move_joints(kAway, 1, now));
+    EXPECT_FALSE(it.state(now + 100ms).servos_on);
     EXPECT_TRUE(it.state(now + 1s).servos_on);
 
     EXPECT_TRUE(it.switch_servos(false, now + 1s));
     EXPECT_TRUE(it.state(now + 1s).servos_on);
-    EXPECT_FALSE(it.state(now + 2s).servos_on);
+    EXPECT_FALSE(it.state(now + 1s + 10ms).servos_on);
 
     EXPECT_TRUE(it.switch_servos(true, now + 3s));
     EXPECT_TRUE(it.switch_servos(false, now + 3s));
@@ -172,7 +173,7 @@ TEST_F(TheController, NeedsLongerToBeginALongPath) {
     EXPECT_NE(joints(), kHome);
 }
 
-TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
+TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndIfNothingIsInTheWay) {
     const auto beside = [](double degrees) -> Joints {
         return kHome + Joints{0, 0, 0, 0, 0, -degrees * kDegree};
     };
@@ -184,6 +185,9 @@ TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
     now += 1s;
 
     upload(kPath);
+    it.collide(now);
+    EXPECT_FALSE(it.start_trajectory(1, now));
+    it.clear_collision();
     EXPECT_TRUE(it.switch_servos(false, now));
     now += 1s;
     EXPECT_FALSE(it.start_trajectory(1, now));
@@ -233,6 +237,17 @@ TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
     it.stop_trajectory(now);
     now += 1s;
     EXPECT_EQ(activity(), Activity::still);
+}
+
+TEST_F(TheController, NeedsSomeWayToStop) {
+    upload({{0s, kHome}, {10s, kAway}});
+    ASSERT_TRUE(it.start_trajectory(1, now));
+    now += 5s;
+    const Joints here = joints();
+    it.stop_trajectory(now);
+    now += 1s;
+    // 35 ms as fast as before, then 200 ms at half of that on average
+    EXPECT_LT(farthest(joints(), here + (kAway - kHome) * 0.0135), 1e-9);
 }
 
 TEST_F(TheController, NeverBeginsIfTheStopComesFirst) {

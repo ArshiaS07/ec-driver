@@ -130,6 +130,12 @@ struct AnArm : testing::Test {
                         Controller(ec66(), kHome)};
 };
 
+/// The emergency stop, and only the button is put right after it.
+void press_and_release(Controller& it, Time now) {
+    it.press_emergency_stop(now);
+    it.release_emergency_stop();
+}
+
 void expect_error(const auto& result, Error::Kind kind, const std::string& words) {
     ASSERT_FALSE(result.has_value());
     EXPECT_EQ(result.error().kind, kind) << result.error().message;
@@ -188,10 +194,7 @@ TEST_F(AnArm, IsPoweredByTheProgramThatFindsItSo) {
 }
 
 TEST_F(AnArm, IsPutInOrderFirst) {
-    let([](Controller& it, Time now) {
-        it.press_emergency_stop(now);
-        it.release_emergency_stop();
-    });
+    let(press_and_release);
     const PoweredRobot arm = powered();
     EXPECT_TRUE(state().servos_on);
     EXPECT_THAT(changes(), ElementsAre("clearAlarm", "syncMotorStatus", "set_servo_status"));
@@ -199,10 +202,7 @@ TEST_F(AnArm, IsPutInOrderFirst) {
 }
 
 TEST_F(AnArm, GetsAStopRequestWhileItsBrakesAreClosed) {
-    let([](Controller& it, Time now) {
-        it.press_emergency_stop(now);
-        it.release_emergency_stop();
-    });
+    let(press_and_release);
     std::stop_source stop;
     std::jthread asking;
     change = [&](const std::string& call, const Reply&) {
@@ -217,10 +217,7 @@ TEST_F(AnArm, GetsAStopRequestWhileItsBrakesAreClosed) {
 }
 
 TEST_F(AnArm, MayHaveBrakesThatDoNotOpen) {
-    let([](Controller& it, Time now) {
-        it.press_emergency_stop(now);
-        it.release_emergency_stop();
-    });
+    let(press_and_release);
     change = [&](const std::string& call, Reply& reply) {
         if (call == "get_servo_brake_off_status") {
             reply.line.replace(reply.line.find('['), 13, "[1,1,1,1,1,0]");
@@ -230,6 +227,19 @@ TEST_F(AnArm, MayHaveBrakesThatDoNotOpen) {
                  "the servos are not synchronised, and its remedy: the brakes are not open after ");
     EXPECT_THAT(changes(), ElementsAre("clearAlarm"));
     EXPECT_THAT(heard(), Contains("get_servo_brake_off_status").Times(testing::Ge(2)));
+}
+
+TEST_F(AnArm, MayNotSayWhetherItsBrakesAreOpen) {
+    let(press_and_release);
+    change = [&](const std::string& call, Reply& reply) {
+        if (call == "get_servo_brake_off_status") {
+            reply.line.clear();
+        }
+    };
+    expect_error(robot().power_up({}), Error::Kind::timeout,
+                 "the servos are not synchronised, and its remedy: "
+                 "get_servo_brake_off_status: no answer");
+    EXPECT_THAT(changes(), ElementsAre("clearAlarm"));
 }
 
 TEST_F(AnArm, IsFreedFromACollision) {
@@ -516,7 +526,7 @@ TEST_F(AnArm, IsStoppedAgainIfItBeginsAfterAll) {
     PoweredRobot arm = powered();
     expect_error(arm.move(JointMove{kFar, 0.1}, stop.get_token()), Error::Kind::stopped,
                  "asked to stop");
-    std::this_thread::sleep_for(300ms);
+    EXPECT_EQ(stops, 3);
     EXPECT_EQ(state().activity, Activity::still);
 }
 
