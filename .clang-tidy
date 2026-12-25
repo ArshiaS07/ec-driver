@@ -11,6 +11,8 @@
 #       the random numbers of a test must be the same every time.
 #   bugprone-throwing-static-initialization (cert-err58-cpp)
 #       flags the constants of tests. The library has no globals.
+#   clang-analyzer-optin.cplusplus.VirtualCall
+#       flags a destructor that calls a virtual function of its own class. One in Asio does, and means it.
 #   modernize-use-designated-initializers
 #       wants names even in Stamped{time, value}.
 #   modernize-use-nodiscard
@@ -34,6 +36,7 @@ Checks: >
   -cert-msc51-cpp,
   -bugprone-throwing-static-initialization,
   -cert-err58-cpp,
+  -clang-analyzer-optin.cplusplus.VirtualCall,
   -modernize-use-designated-initializers,
   -modernize-use-nodiscard,
   -modernize-use-trailing-return-type,
@@ -43,6 +46,8 @@ CheckOptions:
   bugprone-exception-escape.CheckMain: false
   # value() checks the optional itself.
   bugprone-unchecked-optional-access.IgnoreValueCalls: true
+  # The analyzer does not follow coroutines: it takes for uninitialized what Asio sets elsewhere.
+  clang-analyzer-core.CallAndMessage:CXXThisMethodCall: false
 
   # Type, function, variable, member, private_member_, kConstant
   readability-identifier-naming.ClassCase: CamelCase
