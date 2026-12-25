@@ -8,7 +8,9 @@
 #include <ec-arm/trajectory.hpp>
 #include <ec-protocol/call.hpp>
 
+#include <array>
 #include <cstddef>
+#include <string>
 
 namespace ec::calls {
 
@@ -21,12 +23,20 @@ Command synchronise();
 /// 2.2.1.4
 Command clear_alarm();
 
-/// 2.2.2.29: a length of this very arm, `index` from 0 to 11. 0 is d1 of Geometry. The manual does
-/// not say what the others are.
+/// 2.2.2.29: a length of this very arm. `index` 0 to 7 is d1 to d8 of the user manual's figure 12-13.
 Question<double> length(int index);
+
+/// 2.2.2.34: where the slider for the speed stands, as a part of the whole.
+Question<double> slider();
 
 /// 2.2.2.35
 Command clear_collision();
+
+/// 2.2.2.56: the numbers of the last five alarms, as the controller writes them.
+Question<std::string> last_alarms();
+
+/// 2.2.8.1: the version of the controller's software, such as "V3.15.3" with its quotation marks.
+Question<std::string> version();
 
 /// 2.2.3.1: every joint turns by its own way, and all arrive together. `speed` is a part of the
 /// highest, from 0.0001 to 1.
@@ -54,3 +64,10 @@ Command start_trajectory();
 Command stop_trajectory();
 
 }  // namespace ec::calls
+
+namespace ec {
+
+/// The arm that calls::length(0) to calls::length(7) belong to.
+Geometry to_geometry(const std::array<double, 8>& lengths);
+
+}  // namespace ec

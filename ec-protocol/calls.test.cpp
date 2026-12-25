@@ -31,6 +31,11 @@ TEST(Calls, AreTheLinesOfTheManual) {
     EXPECT_EQ(line(calls::clear_alarm()), R"({"jsonrpc":"2.0","method":"clearAlarm","id":1})");
     EXPECT_EQ(line(calls::length(3).request),
               R"({"jsonrpc":"2.0","method":"getDH","params":{"index":3},"id":1})");
+    EXPECT_EQ(line(calls::slider().request), R"({"jsonrpc":"2.0","method":"getSpeed","id":1})");
+    EXPECT_EQ(line(calls::last_alarms().request),
+              R"({"jsonrpc":"2.0","method":"getAlarmNum","id":1})");
+    EXPECT_EQ(line(calls::version().request),
+              R"({"jsonrpc":"2.0","method":"getSoftVersion","id":1})");
     EXPECT_EQ(line(calls::clear_collision()),
               R"({"jsonrpc":"2.0","method":"resetCollisionState","id":1})");
     EXPECT_EQ(line(calls::stop()), R"({"jsonrpc":"2.0","method":"stop","id":1})");
@@ -66,6 +71,22 @@ TEST(Calls, GiveMetres) {
     ASSERT_FALSE(wrong.has_value());
     EXPECT_EQ(wrong.error().kind, Error::Kind::unexpected);
     EXPECT_THAT(wrong.error().message, HasSubstr("true"));
+}
+
+TEST(Calls, ReadTheOtherAnswers) {
+    EXPECT_DOUBLE_EQ(calls::slider().read("50").value(), 0.5);
+    EXPECT_EQ(calls::version().read(R"("V3.15.3")").value(), R"("V3.15.3")");
+    EXPECT_EQ(calls::last_alarms().read("[1,2]").value(), "[1,2]");
+}
+
+TEST(TheLengths, MakeAnArm) {
+    const Geometry arm = to_geometry({96, 138, 418, 114, 398, 98, 98.5, 89});  // as they are drawn
+    EXPECT_EQ(arm.d1, 96);
+    EXPECT_EQ(arm.a2, 418);
+    EXPECT_EQ(arm.a3, 398);
+    EXPECT_EQ(arm.d4, 122);
+    EXPECT_EQ(arm.d5, 98.5);
+    EXPECT_EQ(arm.d6, 89);
 }
 
 TEST(Calls, KnowTheirAnswer) {

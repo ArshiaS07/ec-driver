@@ -25,6 +25,18 @@ Joints in_degrees(const Joints& joints) {
     return joints / kDegree;
 }
 
+Result<double> number(const std::string& result) {
+    double value = 0;
+    if (glz::read_json(value, result)) {
+        return std::unexpected(Error{Error::Kind::unexpected, "this is no number: " + result});
+    }
+    return value;
+}
+
+Result<std::string> as_it_is(const std::string& result) {
+    return result;
+}
+
 }  // namespace
 
 Command switch_servos(bool on) {
@@ -40,13 +52,23 @@ Command clear_alarm() {
 }
 
 Question<double> length(int index) {
-    return {request("getDH", "index", index), [](const std::string& result) -> Result<double> {
-                double number = 0;
-                if (glz::read_json(number, result)) {
-                    return std::unexpected(Error{Error::Kind::unexpected, "no length: " + result});
-                }
-                return number * kMillimetre;
+    return {request("getDH", "index", index), [](const std::string& result) {
+                return number(result).transform([](double value) { return value * kMillimetre; });
             }};
+}
+
+Question<double> slider() {
+    return {request("getSpeed"), [](const std::string& result) {
+                return number(result).transform([](double value) { return value * kPercent; });
+            }};
+}
+
+Question<std::string> last_alarms() {
+    return {request("getAlarmNum"), as_it_is};
+}
+
+Question<std::string> version() {
+    return {request("getSoftVersion"), as_it_is};
 }
 
 Command clear_collision() {
@@ -88,3 +110,13 @@ Command stop_trajectory() {
 }
 
 }  // namespace ec::calls
+
+namespace ec {
+
+Geometry to_geometry(const std::array<double, 8>& lengths) {
+    // d2 goes to the side of the shoulder, d4 comes back at the elbow, and d6 goes on at the wrist.
+    const auto [d1, d2, d3, d4, d5, d6, d7, d8] = lengths;
+    return {.d1 = d1, .a2 = d3, .a3 = d5, .d4 = d2 - d4 + d6, .d5 = d7, .d6 = d8};
+}
+
+}  // namespace ec
