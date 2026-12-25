@@ -1,7 +1,8 @@
 # The frames file
 
 Which thing a [path](path-file.md) moves, and from where it is seen. Without this file it is the flange, seen from the
-base of the arm. With it, it can be a gripper, seen from a corner of the table. It is YAML:
+base of the arm. With it, it can be a gripper, seen from a corner of the table. `ec-plan` and `ec-play` read it with
+`--frames frames.yaml`. It is YAML:
 
 ```yaml
 format: ec-driver frames

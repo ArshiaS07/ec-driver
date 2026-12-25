@@ -25,13 +25,14 @@ constexpr double kApproach = 0.1;
 constexpr double kSameArm = 0.1 * kMillimetre;
 
 struct Options {
-    std::string address, path, arm, journal;
+    std::string address, path, arm, frames, journal;
     bool yes = false;
 };
 
 void play(const Options& options) {
     const auto path = read_path(options.path);
     const Arm arm = read_arm(options.arm);
+    const Frames frames = read_frames(options.frames);
     Robot robot =
         or_throw(Robot::connect(options.address, {.calls = with_journal(options.journal)}));
 
@@ -44,8 +45,8 @@ void play(const Options& options) {
                         options.arm, off / kMillimetre));
     }
 
-    std::println("{}", summary(path));
-    const Trajectory trajectory = planned(arm, path, now.commanded);
+    std::println("{}", summary(path, frames));
+    const Trajectory trajectory = planned(arm, path, now.commanded, frames);
     std::println("the arm can follow it:\n\n{}", table(trajectory, arm.limits));
     std::println(
         "First the joints turn to its start, by {:.1f}° at most and at {:.0f} % of their speed. "
@@ -62,6 +63,7 @@ int main(int argc, char** argv) {
     add_address(app, options.address);
     add_path(app, options.path);
     add_arm(app, options.arm);
+    add_frames(app, options.frames);
     add_journal(app, options.journal);
     add_yes(app, options.yes);
     return run(app, argc, argv, [&] { play(options); });

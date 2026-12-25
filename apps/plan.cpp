@@ -13,15 +13,16 @@ using namespace ec::apps;
 namespace {
 
 struct Options {
-    std::string path, arm;
+    std::string path, arm, frames;
     std::vector<double> from;  ///< degrees
 };
 
 void plan(const Options& options) {
     const auto path = read_path(options.path);
     const Arm arm = read_arm(options.arm);
-    std::println("{}", summary(path));
-    const Trajectory trajectory = planned(arm, path, from_degrees(options.from));
+    const Frames frames = read_frames(options.frames);
+    std::println("{}", summary(path, frames));
+    const Trajectory trajectory = planned(arm, path, from_degrees(options.from), frames);
     std::println("the arm can follow it:\n\n{}", table(trajectory, arm.limits));
 }
 
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
     Options options;
     add_path(app, options.path);
     add_arm(app, options.arm);
+    add_frames(app, options.frames);
     add_joints(app, "--from", options.from,
                "where the arm is, in degrees. That decides its posture")
         ->required()

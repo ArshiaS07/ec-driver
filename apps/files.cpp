@@ -3,7 +3,10 @@
 #include "program.hpp"
 
 #include <ec-arm/arm_file.hpp>
+#include <ec-arm/frames_file.hpp>
 #include <ec-arm/path_file.hpp>
+
+#include <Eigen/Geometry>
 
 #include <algorithm>
 #include <format>
@@ -46,13 +49,28 @@ Arm read_arm(const std::string& file) {
     return read(file, parse_arm);
 }
 
-std::string summary(std::span<const Waypoint> path) {
+Frames read_frames(const std::string& file) {
+    return file.empty() ? Frames{} : read(file, parse_frames);
+}
+
+std::string summary(std::span<const Waypoint> path, const Frames& frames) {
+    if (path.empty()) {
+        return "0 points";
+    }
     double length = 0;
     for (const auto& [from, to] : path | std::views::adjacent<2>) {
         length += (to.pose.translation() - from.pose.translation()).norm();
     }
-    return std::format("{} points, {:.2f} m in {:.1f} s", path.size(), length,
-                       path.empty() ? 0 : path.back().time.count());
+    Eigen::AlignedBox3d room;
+    for (const Waypoint& waypoint : path) {
+        room.extend(frames.work * waypoint.pose.translation());
+    }
+    const Eigen::Vector3d lowest = room.min() / kMillimetre, highest = room.max() / kMillimetre;
+    return std::format("{} points, {:.2f} m in {:.1f} s\n"
+                       "between x {:.0f} and {:.0f}, y {:.0f} and {:.0f}, z {:.0f} and {:.0f} mm, "
+                       "seen from the base",
+                       path.size(), length, path.back().time.count(), lowest.x(), highest.x(),
+                       lowest.y(), highest.y(), lowest.z(), highest.z());
 }
 
 std::string table(const Trajectory& trajectory, const Limits& limits) {
@@ -72,14 +90,15 @@ std::string table(const Trajectory& trajectory, const Limits& limits) {
     return text;
 }
 
-Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& near) {
-    auto trajectory = plan(arm, path, near);
+Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& near,
+                   const Frames& frames) {
+    auto trajectory = plan(arm, path, near, frames);
     if (trajectory) {
         return *std::move(trajectory);
     }
     std::string why = "the arm cannot follow the path, " + describe(trajectory.error());
     const auto fits = [&](int percent) {
-        return plan(arm, slowed(path, percent), near).has_value();
+        return plan(arm, slowed(path, percent), near, frames).has_value();
     };
     const auto speeds = std::views::iota(1, 20) | std::views::reverse |
                         std::views::transform([](int i) { return 5 * i; });

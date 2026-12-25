@@ -1,9 +1,12 @@
 #include "running.hpp"
 
 #include <ec-arm/arm_file.hpp>
+#include <ec-arm/frames_file.hpp>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <Eigen/Geometry>
 
 #include <format>
 #include <fstream>
@@ -28,10 +31,10 @@ struct EcPlan : ProgramTest {
                                            seconds / 2, seconds);
     }
 
-    Running plan() {
-        return Running("ec-plan",
-                       {path, "--arm", arm, "--from", "174", "-95", "91", "-86", "90", "-6"},
-                       folder);
+    Running plan(const Texts& more = {}) {
+        Texts all{path, "--arm", arm, "--from", "174", "-95", "91", "-86", "90", "-6"};
+        all.append_range(more);
+        return Running("ec-plan", all, folder);
     }
 
     std::string path = folder / "path.txt", arm = folder / "arm.yaml";
@@ -43,6 +46,29 @@ TEST_F(EcPlan, ShowsHowTheJointsTurn) {
     ASSERT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_THAT(program.output(), AllOf(HasSubstr("3 points, 0.10 m in 4.0 s"),
                                         HasSubstr("can follow it"), HasSubstr("J6 ")));
+}
+
+TEST_F(EcPlan, MovesAToolInTheWorkFrame) {
+    const auto table = [](Running& program) {
+        const std::string all = program.exit_code() == 0 ? program.output() : program.errors();
+        return all.substr(all.find("the arm can"));
+    };
+    write_path(4);
+    Running flange = plan();
+    const std::string joints = table(flange);
+
+    // The same way of the flange, for a tool 10 cm below it
+    const std::string frames = folder / "frames.yaml";
+    std::ofstream(frames) << to_text(
+        Frames{.tool = Eigen::Isometry3d(Eigen::Translation3d(0, 0, 0.1)),
+               .work = Eigen::Isometry3d(Eigen::Translation3d(-0.4, -0.086, 0.3))});
+    std::ofstream(path) << "0 -0.05 0 0.036 0 1 0 0\n"
+                           "2  0    0 0.036 0 1 0 0\n"
+                           "4  0.05 0 0.036 0 1 0 0\n";
+    Running tool = plan({"--frames", frames});
+    EXPECT_EQ(table(tool), joints);
+    EXPECT_THAT(tool.output(),
+                HasSubstr("between x -450 and -350, y -86 and -86, z 336 and 336 mm"));
 }
 
 TEST_F(EcPlan, SaysHowSlowlyItWouldDo) {

@@ -1,6 +1,7 @@
 #include "running.hpp"
 
 #include <ec-arm/arm_file.hpp>
+#include <ec-arm/frames_file.hpp>
 #include <ec-protocol/state_decoder.hpp>
 #include <pl_record.hpp>
 
@@ -21,6 +22,7 @@
 
 using namespace ec;
 using namespace ec::apps;
+using Eigen::AngleAxisd, Eigen::Translation3d, Eigen::Vector3d;
 using testing::HasSubstr;
 using testing::IsEmpty;
 
@@ -33,24 +35,30 @@ struct EcPlay : ArmTest {
     EcPlay() { std::ofstream(arm) << to_text(ec66()); }
 
     /// From above where the arm is, in so many seconds.
-    void write_path(double seconds) {
-        const Eigen::Isometry3d start =
-            Eigen::Translation3d(0, 0, 10 * kMillimetre) * forward(ec66().geometry, kHome);
-        const Eigen::Quaterniond q(start.linear());
+    void write_path(double seconds, const Frames& frames = {}) {
         std::ofstream file(path);
         constexpr int kPoints = 100;
         for (int i = 0; i <= kPoints; ++i) {
             const double part = static_cast<double>(i) / kPoints;
-            const double z =
-                start.translation().z() - kDown * (1 - std::cos(2 * std::numbers::pi * part)) / 2;
-            file << std::format("{} {} {} {} {} {} {} {}\n", part * seconds,
-                                start.translation().x(), start.translation().y(), z, q.x(), q.y(),
-                                q.z(), q.w());
+            const double down = kDown * (1 - std::cos(2 * std::numbers::pi * part)) / 2;
+            const Eigen::Isometry3d pose =
+                frames.work.inverse() * Translation3d(0, 0, -down) * start * frames.tool;
+            const Vector3d place = pose.translation();
+            const Eigen::Quaterniond q(pose.linear());
+            file << std::format("{} {} {} {} {} {} {} {}\n", part * seconds, place.x(), place.y(),
+                                place.z(), q.x(), q.y(), q.z(), q.w());
         }
     }
 
-    Running play() { return Running("ec-play", {address, path, "--arm", arm, "--yes"}, folder); }
+    Running play(const Texts& more = {}) {
+        Texts all{address, path, "--arm", arm, "--yes"};
+        all.append_range(more);
+        return Running("ec-play", all, folder);
+    }
 
+    /// Of the flange, at the start and at the end of the path.
+    const Eigen::Isometry3d start =
+        Translation3d(0, 0, 10 * kMillimetre) * forward(ec66().geometry, kHome);
     std::string path = folder / "path.txt", arm = folder / "arm.yaml";
 };
 
@@ -80,12 +88,23 @@ TEST_F(EcPlay, FollowsAPathWhileItIsRecorded) {
         std::chrono::duration<double>(on_the_path.back().time - on_the_path.front().time).count(),
         2, 0.05);
     const auto height = [](const State& state) { return state.flange.translation().z(); };
-    const double start = forward(ec66().geometry, kHome).translation().z() + 10 * kMillimetre;
+    const double above = start.translation().z();
     const auto [lowest, highest] = std::ranges::minmax(on_the_path | std::views::transform(height));
-    EXPECT_NEAR(highest, start, 1e-5);
-    EXPECT_NEAR(lowest, start - kDown, 1e-5);
-    EXPECT_NEAR(height(states.back()), start, 1e-6);
+    EXPECT_NEAR(highest, above, 1e-5);
+    EXPECT_NEAR(lowest, above - kDown, 1e-5);
+    EXPECT_NEAR(height(states.back()), above, 1e-6);
     EXPECT_FALSE(state().servos_on);
+}
+
+TEST_F(EcPlay, MovesAToolInTheWorkFrame) {
+    const Frames frames{.tool =
+                            Translation3d(0.01, 0.02, 0.12) * AngleAxisd(0.5, Vector3d::UnitY()),
+                        .work = Translation3d(-0.4, -0.1, 0.03) * AngleAxisd(2, Vector3d::UnitZ())};
+    std::ofstream(folder / "frames.yaml") << to_text(frames);
+    write_path(1, frames);
+    Running program = play({"--frames", folder / "frames.yaml"});
+    ASSERT_EQ(program.exit_code(), 0) << program.errors();
+    EXPECT_TRUE(state().flange.isApprox(start, 1e-5)) << state().flange.matrix();
 }
 
 TEST_F(EcPlay, WantsTheFileOfThisArm) {

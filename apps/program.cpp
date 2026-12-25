@@ -50,6 +50,13 @@ void add_arm(CLI::App& app, std::string& file) {
         ->type_name("FILE");
 }
 
+void add_frames(CLI::App& app, std::string& file) {
+    app.add_option("--frames", file,
+                   "which tool the path moves, and from where it is seen, see docs/frames-file.md. "
+                   "Without it the flange, seen from the base")
+        ->type_name("FILE");
+}
+
 void add_journal(CLI::App& app, std::string& file) {
     app.add_option("--journal", file, "a new file for all calls, see docs/journal.md")
         ->type_name("FILE");

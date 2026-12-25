@@ -30,6 +30,7 @@ int run(CLI::App& app, int argc, char** argv, const std::function<void()>& work)
 void add_address(CLI::App& app, std::string& address);
 void add_path(CLI::App& app, std::string& file);
 void add_arm(CLI::App& app, std::string& file);
+void add_frames(CLI::App& app, std::string& file);
 void add_journal(CLI::App& app, std::string& file);
 void add_yes(CLI::App& app, bool& yes);
 CLI::Option* add_joints(CLI::App& app, const std::string& name, std::vector<double>& degrees,
