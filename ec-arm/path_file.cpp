@@ -1,4 +1,5 @@
 #include <ec-arm/path_file.hpp>
+#include <ec-arm/pose.hpp>
 
 #include <Eigen/Geometry>
 
@@ -13,10 +14,6 @@ namespace ec {
 namespace {
 
 constexpr std::string_view kBlanks = " \t\r";
-
-// Four numbers with four decimals each are off by 5e-5 at most, so the length of the quaternion is
-// off by 1e-4 at most. Ten times that is a mistake in the file.
-constexpr double kLengthTolerance = 1e-3;
 
 auto words(std::string_view line) {
     const auto blank = [](char c) { return kBlanks.contains(c); };
@@ -44,12 +41,13 @@ std::expected<Waypoint, std::string> to_waypoint(std::string_view line) {
     if (numbers.size() != 8) {
         return std::unexpected(std::format("{} numbers instead of 8", numbers.size()));
     }
-    const Eigen::Translation3d place(numbers[1], numbers[2], numbers[3]);
+    const Eigen::Vector3d place(numbers[1], numbers[2], numbers[3]);
     const Eigen::Quaterniond turn(numbers[7], numbers[4], numbers[5], numbers[6]);  // w first
-    if (std::abs(turn.norm() - 1) > kLengthTolerance) {
+    const auto pose = to_pose(place, turn);
+    if (!pose) {
         return std::unexpected("the last four numbers are not a unit quaternion");
     }
-    return Waypoint{Seconds(numbers[0]), place * turn.normalized()};
+    return Waypoint{Seconds(numbers[0]), *pose};
 }
 
 }  // namespace
