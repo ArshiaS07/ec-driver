@@ -7,7 +7,7 @@ add_library(ec_apps STATIC program.cpp)
 target_compile_definitions(ec_apps PRIVATE EC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ec_apps PUBLIC ec::driver asio::asio CLI11::CLI11 PRIVATE ec_options)
 
-set(programs record sim)
+set(programs monitor record sim)
 foreach(name IN LISTS programs)
     add_executable(ec-${name} ${name}.cpp)
     target_link_libraries(ec-${name} PRIVATE ec_apps ec_options)
