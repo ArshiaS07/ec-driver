@@ -21,10 +21,23 @@ fields. What follows comes from 23 recordings, 4.4 h together, from 9 November t
   clocks has to go by the earliest arrivals.
 - **Two programs** can listen at the same time: 124 times one recorded while another listened too and moved the arm.
 - **Joints and flange of a state** belong to the same moment in 98.9 % of the states. In the others the joints are about
-  1 ms older. At rest the flange is what the joints give with the lengths in the [README](../README.md#use-the-library),
-  to less than 1e-11 mm in 1571 postures: the controller computes it from the joints, with the same lengths.
+  1 ms older. At rest the flange is what the joints give with the lengths in the
+  [README](../README.md#use-the-libraries), to less than 1e-11 mm in 1571 postures: the controller computes it from the
+  joints, with the same lengths.
 - **Never seen:** a pause, an alarm, a collision, the emergency stop, and the key anywhere but at remote. What the code
   makes of them is taken from the manual.
+
+## A motion in the states
+
+From the 129 motions in these recordings, 117 of them along an uploaded path. The shortest took 8 ms, the longest 434 s.
+
+- **The beginning:** the joints change for the first time in the state in which `robotState` becomes 3, moving.
+- **The end:** in the first state with 0, stop, the joints are within 0.0015° of where they stay. After a path that is
+  within 0.0001° of its last point.
+- **The start of a path:** the arm stood within 0.0005° of the first point each time. Whether the controller accepts more
+  is not known.
+- **122 of them ended where they had begun.** So the place alone does not tell a motion that is over from one that has not
+  begun.
 
 ## The calls, port 8055
 
@@ -33,4 +46,7 @@ fields. What follows comes from 23 recordings, 4.4 h together, from 9 November t
   connections until its power was switched off.
 - **An answer can take longer than 50 ms**, that of `set_servo_status` for example.
 - **A result is JSON inside a string**: `"result":"\"V3.15.3\""`.
-- **`getDH`** answers in mm. Index 0 is d1, 95.431 on this arm. What 1 to 11 are is not known.
+- **A pause does no harm:** after 434 s without a call the next one was answered.
+- **The servos stay on after a joint move.** Seven times a path followed 2.1 to 4.6 s later, in the same session.
+- **`getDH`** answers in mm. Index 0 to 7 are taken for the lengths d1 to d8 of figure 12-13 in the user manual. Only 0 has
+  been asked so far, and it is d1, 95.431 on this arm. What 8 to 11 are is not known.
