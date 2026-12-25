@@ -60,13 +60,13 @@ private:
         }
         const std::int64_t id = ++last_id_;
         const std::string line = to_line(request, id);
+        const auto patience = settings_.answer_within + request.work;
         const auto sent = std::chrono::steady_clock::now();
-        Open& mine =
-            open_
-                .try_emplace(id, asio::steady_timer(io_, sent + settings_.answer_within),
-                             failed(Error::Kind::timeout,
-                                    std::format("no answer within {}", settings_.answer_within)))
-                .first->second;
+        Open& mine = open_
+                         .try_emplace(id, asio::steady_timer(io_, sent + patience),
+                                      failed(Error::Kind::timeout,
+                                             std::format("no answer within {}", patience)))
+                         .first->second;
 
         // The line goes out in one piece, and no other can get into it: this does not give the
         // thread away. A full buffer would block it, but there are never more than a few lines.

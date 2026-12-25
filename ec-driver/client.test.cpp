@@ -128,6 +128,13 @@ TEST_F(AController, IsNotWaitedForWithoutEnd) {
     EXPECT_TRUE(it.call({"getServoStatus"}).has_value()) << "the connection is still good";
 }
 
+TEST_F(AController, GetsMoreTimeForMoreWork) {
+    Client it = client(40ms);
+    EXPECT_FALSE(it.call({"late"}).has_value());
+    EXPECT_TRUE(it.call({"late", "", 2s}).has_value());
+    EXPECT_EQ(it.call({"lost", "", 20ms}).error().message, "lost: no answer within 60ms");
+}
+
 TEST_F(AController, AnswersTooLateAndNobodyMistakesIt) {
     Client it = client(40ms);
     EXPECT_FALSE(it.call({"late"}).has_value());

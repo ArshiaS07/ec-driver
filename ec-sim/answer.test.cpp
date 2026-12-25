@@ -161,12 +161,12 @@ TEST_F(Asked, FollowsAPath) {
     upload(4);
     EXPECT_FALSE(does(calls::end_upload()));
     EXPECT_EQ(to(calls::check_upload().request), "-1");
-    EXPECT_FALSE(does(calls::start_trajectory()));
+    EXPECT_FALSE(does(calls::start_trajectory(3)));
 
     upload(3);
     EXPECT_TRUE(does(calls::end_upload()));
     EXPECT_TRUE(does(calls::check_upload()));
-    EXPECT_TRUE(does(calls::start_trajectory()));
+    EXPECT_TRUE(does(calls::start_trajectory(3)));
     now += 520ms;
     EXPECT_EQ(to({"getRobotState"}), "3");
     EXPECT_TRUE(it.state(now).commanded.isApprox(path[1].joints, 1e-9));
@@ -223,7 +223,7 @@ TEST_F(Asked, ChangesNothingUnlessTheKeyIsAtRemote) {
          {calls::switch_servos(false), calls::synchronise(), calls::clear_alarm(),
           calls::clear_collision(), calls::move_joints(kNear, 1), calls::stop(),
           calls::start_upload(3, kHome), calls::add_point({0s, kHome}), calls::end_upload(),
-          calls::start_trajectory(), calls::stop_trajectory()}) {
+          calls::start_trajectory(3), calls::stop_trajectory()}) {
         const auto result = to(command.request);
         ASSERT_FALSE(result.has_value()) << command.request.method;
         EXPECT_THAT(result.error().message, HasSubstr("remote mode"));

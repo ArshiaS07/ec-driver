@@ -5,6 +5,7 @@
 
 #include <ec-protocol/error.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -13,8 +14,9 @@
 namespace ec {
 
 struct Request {
-    std::string_view method;      ///< the controller's name for it
-    std::string parameters = {};  ///< a JSON object, or empty if there are none
+    std::string_view method;            ///< the controller's name for it
+    std::string parameters = {};        ///< a JSON object, or empty if there are none
+    std::chrono::milliseconds work{0};  ///< that the controller may need for it, if it is a lot
 
     bool operator==(const Request&) const = default;
 };

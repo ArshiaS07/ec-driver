@@ -23,7 +23,7 @@ struct Exchange {
 struct ClientSettings {
     std::uint16_t port = 8055;
     std::chrono::milliseconds connect_within{2'000};  ///< a lost packet is sent again after 1 s
-    std::chrono::milliseconds answer_within{5'000};   ///< the servos need more than 50 ms
+    std::chrono::milliseconds answer_within{5'000};   ///< besides Request::work. 0.27 s so far
     std::chrono::milliseconds overtake_after{10};     ///< an answer usually takes 1 ms
 
     /// Hears of every call, in the thread of the connection. It must not throw. Meant for a journal.

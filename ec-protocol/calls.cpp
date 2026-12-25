@@ -12,6 +12,10 @@ namespace {
 
 constexpr double kPercent = 1e-2;
 
+/// For each point of a path that is to start. It took 3.3 s with 60,001 points, which is 0.055 ms for
+/// each, and up to 0.19 s with 3001.
+constexpr std::chrono::microseconds kWorkForAPoint{200};
+
 /// The parameters are their names and values in turn, as in the manual.
 template <class... T>
 Request request(std::string_view method, T&&... parameters) {
@@ -111,8 +115,10 @@ Command check_upload() {
     return {request("check_trajectory"), "0"};
 }
 
-Command start_trajectory() {
-    return {request("start_trajectory", "speed_percent", 100)};
+Command start_trajectory(std::size_t points) {
+    Request start = request("start_trajectory", "speed_percent", 100);
+    start.work = std::chrono::ceil<std::chrono::milliseconds>(points * kWorkForAPoint);
+    return {std::move(start)};
 }
 
 Command stop_trajectory() {

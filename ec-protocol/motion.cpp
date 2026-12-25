@@ -18,7 +18,7 @@ std::vector<Command> commands_for(const Trajectory& trajectory) {
     }
     all.push_back(calls::end_upload());
     all.push_back(calls::check_upload());
-    all.push_back(calls::start_trajectory());
+    all.push_back(calls::start_trajectory(points.size()));
     return all;
 }
 

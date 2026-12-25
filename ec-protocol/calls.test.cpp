@@ -5,9 +5,11 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <string>
 
 using namespace ec;
+using namespace std::chrono_literals;
 using testing::HasSubstr;
 
 namespace {
@@ -45,7 +47,7 @@ TEST(Calls, AreTheLinesOfTheManual) {
     EXPECT_EQ(line(calls::check_upload()),
               R"({"jsonrpc":"2.0","method":"check_trajectory","id":1})");
     EXPECT_EQ(
-        line(calls::start_trajectory()),
+        line(calls::start_trajectory(3)),
         R"({"jsonrpc":"2.0","method":"start_trajectory","params":{"speed_percent":100},"id":1})");
     EXPECT_EQ(line(calls::stop_trajectory()),
               R"({"jsonrpc":"2.0","method":"stop_trajectory","id":1})");
@@ -63,6 +65,12 @@ TEST(Calls, TakeRadiansAndSeconds) {
     EXPECT_EQ(
         line(calls::add_point({Seconds(0.002), joints})),
         R"({"jsonrpc":"2.0","method":"push_pos","params":{"timestamp":0.002,"pos":[0,-90,0,-90,90,1.5]},"id":1})");
+}
+
+TEST(Calls, SayWhatIsALotOfWork) {
+    EXPECT_EQ(calls::move_joints(Joints::Zero(), 1).request.work, 0ms);
+    EXPECT_EQ(calls::start_trajectory(3).request.work, 1ms);
+    EXPECT_EQ(calls::start_trajectory(60'001).request.work, 12'001ms);
 }
 
 TEST(Calls, GiveMetres) {
@@ -114,8 +122,8 @@ TEST(TheNameOfACall, TellsWhetherItOnlyAsks) {
 }
 
 TEST(Calls, KnowTheirAnswer) {
-    EXPECT_TRUE(confirm(calls::start_trajectory(), "true").has_value());
-    EXPECT_FALSE(confirm(calls::start_trajectory(), "0").has_value());
+    EXPECT_TRUE(confirm(calls::start_trajectory(3), "true").has_value());
+    EXPECT_FALSE(confirm(calls::start_trajectory(3), "0").has_value());
     // 2.2.9.4: 0 is good. -1 stands for a wrong number of points
     EXPECT_TRUE(confirm(calls::check_upload(), "0").has_value());
     EXPECT_FALSE(confirm(calls::check_upload(), "-1").has_value());

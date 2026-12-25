@@ -61,8 +61,9 @@ Command end_upload();
 /// 2.2.9.4: whether as many points have come as announced, all of them good.
 Command check_upload();
 
-/// 2.2.9.5: drives along the uploaded path, at its own pace. The arm has to be at its first point.
-Command start_trajectory();
+/// 2.2.9.5: drives along the uploaded path of so many points, at its own pace. The arm has to be at the
+/// first one.
+Command start_trajectory(std::size_t points);
 
 /// 2.2.9.8: ends what start_trajectory() began.
 Command stop_trajectory();

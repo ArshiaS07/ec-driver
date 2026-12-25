@@ -50,7 +50,8 @@ TEST(Motion, AlongAPathIsUploadedCheckedAndStarted) {
         EXPECT_EQ(all[1 + i], calls::add_point(points[i]));
     }
     EXPECT_THAT(std::vector(all.end() - 3, all.end()),
-                ElementsAre(calls::end_upload(), calls::check_upload(), calls::start_trajectory()));
+                ElementsAre(calls::end_upload(), calls::check_upload(),
+                            calls::start_trajectory(points.size())));
     EXPECT_EQ(stop(trajectory), calls::stop_trajectory());
 }
 
