@@ -21,9 +21,8 @@ fields. What follows comes from 23 recordings, 4.4 h together, from 9 November t
   clocks has to go by the earliest arrivals.
 - **Two programs** can listen at the same time: 124 times one recorded while another listened too and moved the arm.
 - **Joints and flange of a state** belong to the same moment in 98.9 % of the states. In the others the joints are about
-  1 ms older. At rest the flange is what the joints give with the lengths in the
-  [README](../README.md#use-the-libraries), to less than 1e-11 mm in 1571 postures: the controller computes it from the
-  joints, with the same lengths.
+  1 ms older. At rest the flange is what the joints give with the lengths in the [arm file](arm-file.md), to less than
+  1e-11 mm in 1571 postures: the controller computes it from the joints, with the same lengths.
 - **Never seen:** a pause, an alarm, a collision, the emergency stop, and the key anywhere but at remote. What the code
   makes of them is taken from the manual.
 
