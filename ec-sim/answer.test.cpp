@@ -147,7 +147,7 @@ TEST_F(Asked, TellsHowItIsDoing) {
     EXPECT_EQ(to({"getMotorStatus"}), "true");
     EXPECT_EQ(to({"getRobotState"}), "0");
     EXPECT_EQ(to({"getRobotMode"}), "2");
-    EXPECT_EQ(to({"getAlarmNum"}), "[]");
+    EXPECT_EQ(to({"getAlarmNum"}), "[],[],[],[],[]");
     EXPECT_EQ(to({"getSpeed"}), "100");
     EXPECT_EQ(to({"getSoftVersion"}), R"("simulated")");
     EXPECT_THAT(to({"get_joint_pos"}).value(), HasSubstr("-90,"));
@@ -184,6 +184,17 @@ TEST_F(Asked, MovesTheJoints) {
                 Error::Kind::refused);
 }
 
+TEST_F(Asked, MovesTheJointsMoreSlowlyIfItIsToldTo) {
+    EXPECT_TRUE(does({{"setSpeed", R"({"value":50})"}}));
+    EXPECT_EQ(to({"getSpeed"}), "50");
+    EXPECT_TRUE(does(calls::move_joints(kNear, 0.01)));
+    now += 9s;  // at full speed it takes 5 s
+    EXPECT_EQ(to({"getRobotState"}), "3");
+    now += 2s;
+    EXPECT_EQ(to({"getRobotState"}), "0");
+    EXPECT_FALSE(does({{"setSpeed", R"({"value":101})"}}));
+}
+
 TEST_F(Asked, FollowsAPath) {
     const std::vector<JointPoint> path{{0s, kHome}, {0.5s, (kHome + kNear) / 2}, {1s, kNear}};
     const auto upload = [&](std::size_t announced) {
@@ -204,6 +215,11 @@ TEST_F(Asked, FollowsAPath) {
     now += 500ms + 10ms + 3 * 55us;  // the last two until it begins
     EXPECT_EQ(to({"getRobotState"}), "3");
     EXPECT_TRUE(it.state(now).commanded.isApprox(path[1].joints, 1e-9));
+    it.pause(now);
+    EXPECT_EQ(to({"getRobotState"}), "1");
+    EXPECT_TRUE(does({{"resume_trajectory"}}));
+    now += 1ms;
+    EXPECT_EQ(to({"getRobotState"}), "3");
     EXPECT_TRUE(does(calls::stop_trajectory()));
     now += 1min;
     EXPECT_EQ(to({"getRobotState"}), "0");

@@ -39,6 +39,8 @@ public:
     Done synchronise(Time now);
     Done clear_alarm(Time now);
     void clear_collision() { collision_ = false; }
+    double speed() const { return speed_; }
+    void set_speed(double part) { speed_ = part; }  ///< of the speed of the next joint moves
     Done move_joints(const Joints& to, double speed, Time now);
     void stop(Time now);  ///< a joint move
     Done start_upload(std::size_t points, Time now);
@@ -88,6 +90,7 @@ private:
     Switch servos_{false}, synchronised_{true}, brakes_open_{true};
     bool emergency_stop_ = false, collision_ = false, alarm_ = false;
     bool paused_ = false;
+    double speed_ = 1;
 
     Drive drive_;  ///< the last one, perhaps long over
     bool on_trajectory_ = false;

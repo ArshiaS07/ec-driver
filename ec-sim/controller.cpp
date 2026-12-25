@@ -124,7 +124,8 @@ Done Controller::move_joints(const Joints& to, double speed, Time now) {
     if (!ready(now)) {
         return std::unexpected("Current status not allowed moveByJoint");
     }
-    start(joint_move(drive_.joints(now), to, speed, arm_.limits, now + kJointMoveAfter), false);
+    start(joint_move(drive_.joints(now), to, speed * speed_, arm_.limits, now + kJointMoveAfter),
+          false);
     return {};
 }
 

@@ -114,8 +114,8 @@ constexpr auto kCalls = std::to_array<Call>({
          return json(links(c.arm().geometry).at(index) / kMillimetre);
      }},
     {"getSoftVersion", false, [](Controller&, P, Time) { return json("simulated"); }},
-    {"getAlarmNum", false, [](Controller&, P, Time) { return std::string("[]"); }},
-    {"getSpeed", false, [](Controller&, P, Time) { return json(100.0); }},
+    {"getAlarmNum", false, [](Controller&, P, Time) { return std::string("[],[],[],[],[]"); }},
+    {"getSpeed", false, [](Controller& c, P, Time) { return json(c.speed() / kPercent); }},
     {"get_servo_brake_off_status", false,
      [](Controller& c, P, Time t) {
          std::array<int, 6> joints;
@@ -135,6 +135,11 @@ constexpr auto kCalls = std::to_array<Call>({
     {"resetCollisionState", true,
      [](Controller& c, P, Time) {
          c.clear_collision();
+         return json(true);
+     }},
+    {"setSpeed", true,
+     [](Controller& c, P p, Time) {
+         c.set_speed(kPercent * number(p, "value", 0.05, 100));
          return json(true);
      }},
     {"moveByJoint", true,
@@ -163,6 +168,11 @@ constexpr auto kCalls = std::to_array<Call>({
     {"start_trajectory", true,
      [](Controller& c, P p, Time t) {
          return confirmed(c.start_trajectory(kPercent * number(p, "speed_percent", 0.1), t));
+     }},
+    {"resume_trajectory", true,
+     [](Controller& c, P, Time t) {
+         c.go_on(t);
+         return json(true);
      }},
     {"stop_trajectory", true,
      [](Controller& c, P, Time t) {
