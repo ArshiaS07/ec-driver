@@ -20,9 +20,13 @@ namespace {
 using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 
-/// The arm is at a place when every joint is as near as this. At the end of 117 paths it was within
-/// 0.0001 degrees.
-constexpr double kNear = 0.01 * kDegree;
+/// From so far away the controller still starts a path. It did with a joint 0.0004 degrees off, which
+/// is one step of the places that it reads from the encoders, and did not with 0.0046.
+constexpr double kThere = 0.0005 * kDegree;
+
+/// So near to its end a motion has not been stopped before. In the first state without motion a
+/// joint was up to 0.0016 degrees from where it stayed.
+constexpr double kArrived = 0.01 * kDegree;
 
 constexpr auto kAskAgain = 100ms;   // whether the brakes are open
 constexpr auto kBegunWithin = 5s;   // a motion, after its last command
@@ -31,8 +35,8 @@ constexpr auto kStandsFor = 500ms;  // then it counts as stopped
 constexpr int kStops = 5;           // so often it is told to stop
 constexpr auto kServosWithin = 2s;  // off, after the command
 
-bool is_at(const State& state, const Joints& place) {
-    return (state.commanded - place).cwiseAbs().maxCoeff() < kNear;
+bool is_within(double distance, const State& state, const Joints& place) {
+    return (state.commanded - place).cwiseAbs().maxCoeff() < distance;
 }
 
 /// On a motion, or in a pause of one.
@@ -124,7 +128,7 @@ Result<State> ready(const Monitor& monitor, const Motion& motion) {
             return failed(Error::Kind::not_ready, in_words(in_the_way));
         }
         if (const auto* path = std::get_if<Trajectory>(&motion);
-            path && !is_at(now, path->start())) {
+            path && !is_within(kThere, now, path->start())) {
             return failed(Error::Kind::not_ready, "the arm is not at the start of the path");
         }
         return now;
@@ -150,7 +154,7 @@ Result<void> judged(const State& state, const Joints& end) {
     if (state.activity != Activity::still) {
         return failed(Error::Kind::fault, in_words(obstacles));
     }
-    if (!is_at(state, end)) {
+    if (!is_within(kArrived, state, end)) {
         return failed(Error::Kind::stopped,
                       std::format("the arm was stopped before the end, and not by this program{}{}",
                                   obstacles.empty() ? "" : ": ", in_words(obstacles)));
@@ -288,7 +292,7 @@ Result<Run> PoweredRobot::start(const Motion& motion, const std::stop_token& sto
     if (!before) {
         return std::unexpected(before.error());
     }
-    if (std::holds_alternative<JointMove>(motion) && is_at(*before, end_of(motion))) {
+    if (std::holds_alternative<JointMove>(motion) && is_within(kThere, *before, end_of(motion))) {
         return Run(nullptr);
     }
 
@@ -311,7 +315,7 @@ Result<Run> PoweredRobot::start(const Motion& motion, const std::stop_token& sto
         return moving->halt_after(asked_to_stop().error());
     }
     const auto begun = [&](const State& now) {
-        return now.activity != Activity::still || !is_at(now, before->commanded);
+        return now.activity != Activity::still || !is_within(kThere, now, before->commanded);
     };
     const auto started = carry_out(client, all.back()).and_then([&] {
         return monitor.wait_for(begun, stop, kBegunWithin);

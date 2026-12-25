@@ -151,9 +151,15 @@ TEST_F(TheController, FollowsAnUploadedPath) {
 }
 
 TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
-    const Joints beside = kHome + Joints::Constant(0.1 * kDegree);
-    upload({{0s, beside}, {2s, kHome}, {4s, kAway}});
+    const auto beside = [](double degrees) -> Joints {
+        return kHome + Joints{0, 0, 0, 0, 0, -degrees * kDegree};
+    };
+    upload({{0s, beside(0.0046)}, {2s, kHome}, {4s, kAway}});
     EXPECT_FALSE(it.start_trajectory(1, now));
+    upload({{0s, beside(0.0004)}, {2s, kHome}, {4s, kAway}});
+    EXPECT_TRUE(it.start_trajectory(1, now));
+    it.stop_trajectory(now);
+    now += 1s;
 
     upload(kPath);
     it.switch_servos(false, now);

@@ -20,8 +20,9 @@ constexpr auto kOpening = 4200ms;
 constexpr auto kSwitching = 100ms;  // from the call until the state shows the servos on, or off
 constexpr auto kStarting = 20ms;    // from the call until the arm moves
 
-/// How near each joint has to be to the first point of a path.
-constexpr double kThere = 0.01 * kDegree;
+/// How near each joint has to be to the first point of a path. The real one took 0.0004 degrees and
+/// refused 0.0046.
+constexpr double kThere = 0.0005 * kDegree;
 
 }  // namespace
 

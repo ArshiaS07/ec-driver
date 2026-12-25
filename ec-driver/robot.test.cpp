@@ -319,8 +319,21 @@ TEST_F(AnArm, MovesToAPlace) {
 
 TEST_F(AnArm, DoesNotMoveToWhereItIs) {
     PoweredRobot arm = powered();
-    EXPECT_TRUE(arm.move(JointMove{kHome + Joints::Constant(1e-5), 1}, {}).has_value());
+    const Joints here = kHome + Joints::Constant(0.0004 * kDegree);
+    EXPECT_TRUE(arm.move(JointMove{here, 1}, {}).has_value());
     EXPECT_THAT(heard(), ElementsAre("set_servo_status"));
+}
+
+TEST_F(AnArm, MovesAsNearToAPathAsTheControllerWantsIt) {
+    // The joints change by so much when the servos go on.
+    let([](Controller& it, Time) {
+        it = Controller(ec66(), kHome + Joints{0, 0, 0, 0, 0, 0.0046 * kDegree});
+    });
+    PoweredRobot arm = powered();
+    const Trajectory path = there_and_back(0.01, 400ms);
+    expect_error(arm.start(path, {}), Error::Kind::not_ready, "not at the start of the path");
+    EXPECT_TRUE(arm.move(JointMove{path.start(), 0.1}, {}).has_value());
+    EXPECT_TRUE(arm.move(path, {}).has_value());
 }
 
 TEST_F(AnArm, MayArriveBeforeAnybodySeesItMove) {
