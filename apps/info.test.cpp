@@ -1,9 +1,12 @@
 #include "running.hpp"
 
 #include <ec-arm/arm_file.hpp>
+#include <ec-arm/frames_file.hpp>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+
+#include <Eigen/Geometry>
 
 #include <fstream>
 
@@ -16,7 +19,7 @@ using testing::IsEmpty;
 namespace {
 
 struct EcInfo : ArmTest {
-    std::string arm = folder / "arm.yaml";
+    std::string arm = folder / "arm.yaml", frames = folder / "frames.yaml";
 };
 
 TEST_F(EcInfo, TellsAboutTheControllerAndItsArm) {
@@ -35,12 +38,48 @@ TEST_F(EcInfo, TellsAboutTheControllerAndItsArm) {
     EXPECT_THAT(changes(), IsEmpty());
 }
 
+TEST_F(EcInfo, CopiesToolAndUserFrame) {
+    using Eigen::AngleAxisd, Eigen::Translation3d, Eigen::Vector3d;
+    Running program("ec-info", {address, "--save-frames", frames, "--tool", "1", "--user", "1"},
+                    folder);
+    ASSERT_EQ(program.exit_code(), 0) << program.errors();
+    EXPECT_THAT(program.output(),
+                AllOf(HasSubstr("tool 1       0.000, 50.000, 120.000 mm, 0.000, 0.000, 28.648°"),
+                      HasSubstr("user frame 1 -400.000, -100.000, 30.000 mm")));
+    const auto saved = parse_frames(text(frames));
+    ASSERT_TRUE(saved.has_value()) << saved.error();
+    EXPECT_TRUE(saved->tool.isApprox(
+        Translation3d(0, 0.05, 0.12) * AngleAxisd(0.5, Vector3d::UnitZ()), 1e-6));
+    EXPECT_TRUE(saved->work.isApprox(
+        Translation3d(-0.4, -0.1, 0.03) * AngleAxisd(1.5, Vector3d::UnitZ()), 1e-6));
+    EXPECT_THAT(changes(), IsEmpty());
+}
+
+TEST_F(EcInfo, TakesFlangeAndBaseForWhatIsNotGiven) {
+    Running program("ec-info", {address, "--save-frames", frames}, folder);
+    ASSERT_EQ(program.exit_code(), 0) << program.errors();
+    const auto saved = parse_frames(text(frames));
+    ASSERT_TRUE(saved.has_value()) << saved.error();
+    EXPECT_TRUE(saved->tool.isApprox(Eigen::Isometry3d::Identity()));
+    EXPECT_TRUE(saved->work.isApprox(Eigen::Isometry3d::Identity()));
+}
+
+TEST_F(EcInfo, KnowsNoNinthTool) {
+    Running program("ec-info", {address, "--save-frames", frames, "--tool", "8"}, folder);
+    EXPECT_EQ(program.exit_code(), 2);
+    Running alone("ec-info", {address, "--tool", "1"}, folder);
+    EXPECT_EQ(alone.exit_code(), 2);
+    EXPECT_THAT(alone.errors(), HasSubstr("--save-frames"));
+}
+
 TEST_F(EcInfo, KeepsAFileThatIsThere) {
-    std::ofstream(arm) << "precious";
-    Running program("ec-info", {address, "--save", arm}, folder);
-    EXPECT_EQ(program.exit_code(), 1);
-    EXPECT_THAT(program.errors(), HasSubstr("arm.yaml is there already"));
-    EXPECT_EQ(text(arm), "precious");
+    for (const auto& [option, file] : {std::pair{"--save", arm}, {"--save-frames", frames}}) {
+        std::ofstream(file) << "precious";
+        Running program("ec-info", {address, option, file}, folder);
+        EXPECT_EQ(program.exit_code(), 1);
+        EXPECT_THAT(program.errors(), HasSubstr(file + " is there already"));
+        EXPECT_EQ(text(file), "precious");
+    }
 }
 
 }  // namespace

@@ -22,6 +22,13 @@ work:  # seen from the base of the arm
 | `position` | the place, in metres |
 | `orientation` | the direction: a unit quaternion. Four decimals are enough, and `w: 1` alone is no turn |
 
+`ec-info` writes one with a tool and a user frame that were taught on the pendant, here those with the numbers 2 and 1.
+What is not given is the flange, or the base:
+
+```
+ec-info 192.168.1.200 --save-frames frames.yaml --tool 2 --user 1
+```
+
 - So the flange is at `work` · pose · `tool`⁻¹, with the pose from the path file.
 - The entries have the names of a [pose in ROS](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/Pose.html).
 - Every entry has to be there, and no other. A mistake is reported with its line and column.

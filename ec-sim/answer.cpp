@@ -75,6 +75,17 @@ std::string json(const auto& value) {
     return glz::write_json(value).value();
 }
 
+// Under the number 1 somebody has taught a tool and a user frame. In mm and rad
+constexpr std::array<double, 6> kNothing{}, kTool{0, 50, 120, 0, 0, 0.5},
+    kUserFrame{-400, -100, 30, 0, 0, 1.5};
+
+/// One of the eight that the pendant keeps.
+std::string taught(const Parameters& parameters, std::string_view name,
+                   const std::array<double, 6>& first) {
+    number(parameters, "unit_type", 1, 1);  // degrees are not simulated
+    return json(number(parameters, name, 0, 7) == 1 ? first : kNothing);
+}
+
 /// What the controller found. If it refused, an exception says why.
 template <class T>
 T or_refuse(const std::expected<T, std::string_view>& found) {
@@ -108,6 +119,9 @@ constexpr auto kCalls = std::to_array<Call>({
      [](Controller& c, P, Time t) { return json(std::to_underlying(c.state(t).key)); }},
     {"get_joint_pos", false,
      [](Controller& c, P, Time t) { return json(Joints(c.state(t).commanded / kDegree)); }},
+    {"getTcpPos", false, [](Controller&, P p, Time) { return taught(p, "tool_num", kTool); }},
+    {"getUserFrame", false,
+     [](Controller&, P p, Time) { return taught(p, "user_num", kUserFrame); }},
     {"getDH", false,
      [](Controller& c, P p, Time) {
          const auto index = static_cast<std::size_t>(number(p, "index", 0));

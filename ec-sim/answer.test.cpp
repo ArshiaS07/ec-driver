@@ -158,6 +158,20 @@ TEST_F(Asked, TellsHowItIsDoing) {
     EXPECT_EQ(to({"getRobotMode"}), "0");
 }
 
+TEST_F(Asked, HasAToolAndAUserFrameUnderTheNumberOne) {
+    const auto pose = [&](const auto& question) {
+        return to(question.request).and_then(question.read).value();
+    };
+    for (const auto ask : {calls::tool, calls::user_frame}) {
+        EXPECT_FALSE(pose(ask(1)).isApprox(Eigen::Isometry3d::Identity()));
+        EXPECT_TRUE(pose(ask(0)).isApprox(Eigen::Isometry3d::Identity()));
+        EXPECT_TRUE(pose(ask(7)).isApprox(Eigen::Isometry3d::Identity()));
+        EXPECT_FALSE(to(ask(8).request).has_value());
+    }
+    EXPECT_FALSE(pose(calls::tool(1)).isApprox(pose(calls::user_frame(1))));
+    EXPECT_FALSE(to({"getTcpPos", R"({"tool_num":1,"unit_type":0})"}).has_value());
+}
+
 TEST_F(Asked, KnowsItsLengths) {
     // User manual, figure 12-13, in millimetres
     const std::vector<double> drawn{96, 138, 418, 114, 398, 98, 98, 89, 0, 0, 0, 0};
