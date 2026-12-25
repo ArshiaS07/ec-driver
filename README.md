@@ -2,8 +2,10 @@
 
 Drives an EC66 robot arm of Elite Robots, also sold as Annuo EA66, from a PC, and records what it does.
 
-**Not yet tried on a real arm:** everything that makes a call to the controller, so all motions. It has only met the
-simulated arm of this repository. The states of the real one, and paths planned for it, have been checked with recordings.
+It has moved one real arm, an EA66 with version 3.15.3 of the controller, on 25 December 2026. What that arm did is in
+[docs/controller.md](docs/controller.md). **Newer than that day, and only tried with the simulated arm:** the tool and the
+frame of a path, the wait for the brakes after an emergency stop, and the look at the speed that is set on the pendant.
+What the driver does not do is under [Limits](#limits).
 
 ## Build
 
@@ -23,7 +25,7 @@ The first build also builds the libraries: Asio, CLI11, Eigen, Glaze and GoogleT
 
 | Program | What it does | The arm |
 |---|---|---|
-| `ec-info` | asks the controller for its version, the lengths of its arm, the last alarms | rests |
+| `ec-info` | asks the controller for its version, the lengths of its arm, its tools, the last alarms | rests |
 | `ec-monitor` | shows what the arm is doing | is only watched |
 | `ec-record` | records what the arm is doing | is only watched |
 | `ec-plan` | says whether the arm can follow a path | is not needed |
@@ -65,12 +67,27 @@ within its limits. Then it asks. After a `y` it switches the servos on, turns th
 follows it, and switches the servos off. `ec-move` does the same with a single motion.
 
 - The key on the pendant has to be at remote. If the emergency stop is pressed, or somebody else moves the arm, nothing is
-  sent.
-- **Nobody checks what is in the way** of the arm, on the path or on the way to its start.
-- **Ctrl-C stops the arm**, and so does closing the terminal. Whatever ends the program, the servos go off. Only `kill -9`,
-  a failing PC or a broken cable prevent that, so this does not replace a hand at the emergency stop. When the arm gets
-  out of sight, the program says so within about a second.
+  sent. Once the emergency stop is released, the program clears the alarm itself and waits about 5 s for the brakes.
+- The speed that is set on the pendant for play and remote slows the arm down here too. The program says so and asks
+  anyway.
+- **Ctrl-C stops the arm**, and so does closing the terminal. Whatever ends the program, the servos go off.
+- **Only `kill -9`, a failing PC or a broken cable prevent that, and then the arm goes on to the end of its path.** This does
+  not replace a hand at the emergency stop. When the arm gets out of sight, the program says so within about a second.
 - `--journal calls.jsonl` writes every call and its answer into a [journal](docs/journal.md).
+
+### With a tool, in a frame of your own
+
+With a [frames file](docs/frames-file.md) the path says where a tool is to be, seen from a corner of the table for example.
+`ec-info` copies both from the pendant, or you write the file yourself:
+
+```
+ec-info 192.168.1.200 --save-frames frames.yaml --tool 2 --user 1
+ec-play 192.168.1.200 path.txt --arm arm.yaml --frames frames.yaml
+```
+
+The driver turns poses into joints, and sends joints only. So the tool and the user frame that are chosen on the pendant
+move nothing. **The weight of the tool still has to be set there**, for the tool that is chosen for remote, or the arm holds
+itself up wrongly.
 
 ### Record
 
@@ -81,8 +98,9 @@ with `--seconds 60`, for a time:
 ec-record 192.168.1.200 arm.bsr
 ```
 
-It only listens. Other programs can listen at the same time, and move the arm. An hour takes 440 MB. If the connection
-ends, the recording ends too, with exit code 1. What came before is in the file.
+It only listens. Other programs can listen at the same time, and move the arm. **Start it first:** the first one to connect
+gets each state within 1 ms, later ones up to 11 ms late. An hour takes 440 MB. If the connection ends, the recording ends
+too, with exit code 1. What came before is in the file.
 
 The file is one of [pl-record](https://github.com/ArshiaS07/pl-record), whose library `pl::record` reads it.
 `ec::StateDecoder` turns the bytes into states of the arm:
@@ -146,6 +164,19 @@ are not measured: they are where the controller wants the arm to be.
 
 With CMake: `add_subdirectory(ec-driver)`, and link `ec::arm` or `ec::protocol`. With `EC_BUILD_APPS` on there are
 `ec::driver` and `ec::sim` too.
+
+## Limits
+
+- **Nobody checks what is in the way** of the arm, on the path or on the way to its start.
+- **A path is sent as a whole.** On the way it can be stopped, but not changed: there is no steering by a joystick or a
+  camera. The controller has a mode for that (2.2.7), which is not used here.
+- **The controller does not watch the PC.** When the program dies the arm goes on. Another program can stop it:
+  `ec-call 192.168.1.200 stop_trajectory --changes`.
+- **The place in the states is the command.** The motors are 22 ms behind it. Nothing here measures where the flange
+  really is.
+- The arm slows down and speeds up by the times in the path. No program looks for the fastest way to follow it.
+- Digital inputs and outputs, a gripper and forces have no functions of their own, only `ec-call`.
+- Linux only, in the terminal, without a window.
 
 ## Layout
 

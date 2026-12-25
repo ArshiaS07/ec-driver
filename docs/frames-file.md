@@ -20,7 +20,11 @@ work:  # seen from the base of the arm
 | `tool` | the thing that the path moves, seen from the flange. The z axis of the flange points away from the arm, and the hole for the locating pin is on the side of -y (user manual 6.11.3) |
 | `work` | the origin and the axes of the path, seen from the base of the arm |
 | `position` | the place, in metres |
-| `orientation` | the direction: a unit quaternion. Four decimals are enough, and `w: 1` alone is no turn |
+| `orientation` | the direction: a unit quaternion. Four decimals are enough. The one of `tool` above is no turn |
+
+- So the flange is at `work` · pose · `tool`⁻¹, with the pose from the path file.
+- The entries have the names of a [pose in ROS](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/Pose.html).
+- Every entry has to be there, and no other. A mistake is reported with its line and column.
 
 `ec-info` writes one with a tool and a user frame that were taught on the pendant, here those with the numbers 2 and 1.
 What is not given is the flange, or the base:
@@ -29,9 +33,8 @@ What is not given is the flange, or the base:
 ec-info 192.168.1.200 --save-frames frames.yaml --tool 2 --user 1
 ```
 
-- So the flange is at `work` · pose · `tool`⁻¹, with the pose from the path file.
-- The entries have the names of a [pose in ROS](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/Pose.html).
-- Every entry has to be there, and no other. A mistake is reported with its line and column.
+The controller itself gets joints, so what is chosen on the pendant does not move the path. It only has to know the load,
+which belongs to the tool that is chosen for remote: without it the arm holds itself up wrongly (user manual 4.4, 6.11.4).
 
 `ec::parse_frames()` in [`ec-arm/frames_file.hpp`](../ec-arm/frames_file.hpp) reads the file, and `ec::to_text()` writes
 it. `ec::plan()` in [`ec-arm/trajectory.hpp`](../ec-arm/trajectory.hpp) takes both frames.

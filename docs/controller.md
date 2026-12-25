@@ -1,40 +1,62 @@
 # How the controller behaves
 
-What the SDK manual leaves open, see [the documents of the manufacturers](vendor/README.md). All of it was tried on one
-arm, an EA66 with version 3.15.3 of the controller. Another version may do it differently.
+What the SDK manual leaves open, and where the controller does something else, see
+[the documents of the manufacturers](vendor/README.md). All of it was tried on one arm, an EA66 with version 3.15.3 of the
+controller. Another version may do it differently. The numbers come from 23 recordings of 9 November to 12 December 2026,
+4.4 h together, and from a day of tests on 25 December 2026.
+
+What matters most:
+
+- The joints and poses in the states are where the arm is told to be, **not a measurement**.
+- **The arm goes on when the program dies or the cable is out**, to the end of its path.
+- The program that connects first gets the states first, so a recorder is started before the others.
+- After an emergency stop the brakes take 4 to 4.5 s to open. The servos cannot be synchronised before.
+- The speed that is set on the pendant slows down whatever a program moves, uploaded paths too.
 
 ## The states, port 8056
 
 To everybody who connects the controller sends a state of 1024 bytes, about 118 times a second. Table 3.1 names the
-fields. What follows comes from 23 recordings, 4.4 h together, from 9 November to 12 December 2026.
+fields.
 
 | Field | What it turned out to be |
 |---|---|
-| `machinePos`, `machineFlangePose` | Where the controller wants the arm to be, **not a measurement**. While it drives an uploaded path both are on that path, to 0.008 mm rms and 0.11 mm at most (105 paths). At rest they do not flicker: in 256 rests of more than half a second a value changed 94 times, once in a rest at most, by up to 0.0012° |
-| the rotation in a pose | `rx, ry, rz` in rad mean R = Rz(rz) Ry(ry) Rx(rx) |
-| `jointSpeed` | Measured by the motors, in steps of 5 turns of the motor a minute: 0.26 °/s for J1 and J2, 0.31 for J3, 0.39 for the others. It has no sign. It follows the command by 21.2 ms, the same in all joints (sd 0.1 ms from recording to recording, 1 to 2 ms for J3 and J5) |
-| `timestamp` | A clock of the controller's own. It is hours away from the time of day, and runs 54 ppm slower than the PC's (sd 1.4 ppm, 17 recordings) |
+| `machinePos` | Where the controller wants the joints to be. `get_target_joint` (2.2.2.70) gives the same, and so does `get_joint_pos` (2.2.2.3). While the arm follows an uploaded path they are on it, to 0.0013° rms and 0.015° at most. At rest they stay the same |
+| `machineFlangePose` | The flange, seen from the base. The controller computes it from `machinePos` with the lengths in the [arm file](arm-file.md): in 1571 postures at rest both agree to less than 1e-11 mm |
+| `rx, ry, rz` of a pose | in rad, and R = Rz(rz) Ry(ry) Rx(rx) |
+| `jointSpeed` | Measured by the motors, in steps of 5 turns of the motor a minute: 0.26 °/s for J1 and J2, 0.31 for J3, 0.39 for the others. It has no sign. It follows the command by 21.2 ms in the older recordings and by 22.3 to 22.9 ms on 25 December, all joints alike |
+| `timestamp` | A clock of the controller's own. It is hours away from the time of day, and runs 52 to 56 ppm slower than the PC's |
 
-- **From one state to the next** it takes 8 to 27 ms, and 8.4 ms on average. Once it took 98 ms.
-- **On its way to the PC** half of the states take less than 1 ms longer than the fastest ones around them, but 21 % take
-  over 5 ms, 1 % over 10 ms, and one took 202 ms. 12 % come together with the next state. So whoever compares the two
-  clocks has to go by the earliest arrivals.
-- **Two programs** can listen at the same time: 124 times one recorded while another listened too and moved the arm.
-- **Joints and flange of a state** belong to the same moment in 98.9 % of the states. In the others the joints are about
-  1 ms older. At rest the flange is what the joints give with the lengths in the [arm file](arm-file.md), to less than
-  1e-11 mm in 1571 postures: the controller computes it from the joints, with the same lengths.
-- **Never seen:** a pause, an alarm, a collision, the emergency stop, and the key anywhere but at remote. What the code
-  makes of them is taken from the manual.
+- **Where the arm really is:** `get_actual_joint` (2.2.2.69) asks the motors. They are 22.4 ms behind the command, and at
+  rest within 0.0002° of it.
+- **Joints and flange of a state** are not always of the same moment. On an uploaded path they are in 96 to 100 % of the
+  states, in a joint move in none: up to 1 ms apart, which was 0.18 mm at 113 mm/s. So the joints are the better source,
+  and the flange follows from them.
+- **From one state to the next** it takes 8 to 27 ms, and 8.4 ms on average. Longer holes are rare: 98 ms once in the
+  recordings, and 0.22 s twice in a day with the arm at rest, once with 12 states lost.
+- **The first program to connect** gets a state 0.7 ms after the earliest possible moment, and 7 ms at most. Those that
+  connect later get it up to 11 ms late. Eight programs at once lost nothing.
+- **When a listener takes nothing** for more than about 0.1 s, the controller cuts a state apart and drops the ones after
+  it. The others notice nothing. `ec::StateDecoder` goes on with the next whole state.
 
-## A motion in the states
+### Out of the ordinary
 
-From the 129 motions in these recordings, 117 of them along an uploaded path. The shortest took 8 ms, the longest 434 s.
+| What happens | What the states say | What the arm does |
+|---|---|---|
+| Emergency stop | `emergencyStopState` is 1 and `robotState` is 4, alarm, in the same state. The 2 of the manual never came. After 30 to 38 ms the servos are off, and no longer synchronised | The brakes hold it. The flange sank by 4.5 to 5.2 mm, but **the states go on saying where it was**, until the alarm is cleared. Then J3 reads 360° too much until the servos are synchronised |
+| The key leaves remote, at rest | the key at once, the servos off after 58 to 76 ms | It stays |
+| The key leaves remote, on the way | the same after 101 to 111 ms | It goes on for about 0.14 s and stands. It does not sink |
+| Pause on the pendant | `robotState` is 1 at once | At 1.7 mm/s it stood within one state |
+| Collision | not seen yet | |
+| Servos off, and on again | at once | The joints change by up to 0.012°, and by up to 0.005° up to 0.15 s after the servos came on |
+
+### A motion
+
+From 129 motions in the recordings, 117 of them along an uploaded path, and those of 25 December. The shortest took 8 ms,
+the longest 434 s.
 
 - **The beginning:** the joints change for the first time in the state in which `robotState` becomes 3, moving.
-- **The end:** in the first state with 0, stop, the joints are within 0.0015° of where they stay. After a path that is
-  within 0.0001° of its last point.
-- **The start of a path:** the arm stood within 0.0005° of the first point each time. Whether the controller accepts more
-  is not known.
+- **The end:** in the first state with 0, stop, the joints are within 0.0016° of where they stay. A joint move ends
+  exactly at its goal.
 - **122 of them ended where they had begun.** So the place alone does not tell a motion that is over from one that has not
   begun.
 
@@ -43,9 +65,95 @@ From the 129 motions in these recordings, 117 of them along an uploaded path. Th
 - **One at a time.** The next call goes out when the last one is answered. Points of a path that were sent without
   waiting, twenty every 8 ms, piled up in the controller. After the clean-up and the disconnect both ports refused
   connections until its power was switched off.
-- **An answer can take longer than 50 ms**, that of `set_servo_status` for example.
+- **Eight programs at once** each get their own answers, after 1.2 ms when alone and 2.3 ms for the eighth. The first
+  answer of a connection can take 0.1 s.
+- **A pause does no harm:** after ten minutes without a call the next one was answered in 1.1 ms.
 - **A result is JSON inside a string**: `"result":"\"V3.15.3\""`.
-- **A pause does no harm:** after 434 s without a call the next one was answered.
-- **The servos stay on after a joint move.** Seven times a path followed 2.1 to 4.6 s later, in the same session.
-- **`getDH`** answers in mm. Index 0 to 7 are taken for the lengths d1 to d8 of figure 12-13 in the user manual. Only 0 has
-  been asked so far, and it is d1, 95.431 on this arm. What 8 to 11 are is not known.
+- **`getDH`** answers in mm: index 0 to 7 are the lengths d1 to d8 of figure 12-13 in the user manual, 8 to 11 are 0.
+
+How long the calls that do something take, from the moment they are sent:
+
+| Call | Answer | Effect in the states | n |
+|---|---|---|---|
+| `set_servo_status`, on | 114 ms | after 110 ms, 35 to 180 | 38 |
+| `set_servo_status`, off | 15 ms | after 9 ms, 106 at most | 32 |
+| `clearAlarm` | 179 ms | after 156 ms, 144 to 169 | 3 |
+| `syncMotorStatus` | 32 ms | after 38 ms | 1 |
+| `moveByJoint` | 258 ms, 252 to 268 | moves after 271 ms | 29 |
+| `start_trajectory` | 10 ms, and 0.055 ms for each point: 3.3 s for 60,001 points | moves with the answer | 19 |
+| `resume_trajectory` | 29 ms | moves after 75 ms | 1 |
+| `stop`, `stop_trajectory` | 1 to 12 ms | see below | |
+
+### What it refuses
+
+Always with the error -32693, never with a result of `false`:
+
+| When | In its own words |
+|---|---|
+| The key is not at remote | `Can't operate, robot must be in remote mode.` |
+| Servos on or off during an alarm | `Failed to set servo state value, robot is not in stop state.` |
+| Servos on before they are synchronised | `Failed to set servo state value, robot is not sync, please sync first.` |
+| Synchronising before the brakes are open | `Failed to sync motor status, the brake of robot is not opened.` |
+| An upload with the servos off | `Current status not allowed start_push_pos`, and so on for each of its calls |
+| A path whose first point is too far away | `current position does not coincide with the track start point` |
+
+### After an emergency stop
+
+`clearAlarm`, then ask `get_servo_brake_off_status` (2.2.11.1) until it says six times 1, then `syncMotorStatus`, then
+`set_servo_status 1`. The brakes open one after the other: synchronising was still refused 3.7 and 4.0 s after
+`clearAlarm`, and accepted after 4.2 and 4.5 s. The states say nothing about the brakes. When the alarm is cleared on the
+pendant, the pendant synchronises too.
+
+## Motions
+
+**A joint move** (`moveByJoint`) turns every joint by its own way, and all arrive together. The percentage is a part of
+the top speed of the joint that needs longest. 1 % runs as 2 %.
+
+**An uploaded path** starts when every joint is within about 0.0004° of its first point. That much was accepted 19 times,
+0.0046° was refused. `stop_push_pos` says yes to a faulty upload too. Only `check_trajectory` tells: -1 for a missing
+point, -3 for a time that goes back. Between two points the arm goes on a smooth curve through them, not on a straight
+line. The joints stay within 0.0013° rms of it, the flange within 0.013 mm rms and 0.08 mm at most, at 78 mm/s.
+
+**The speed on the pendant** exists twice: one for teach, and one for play and remote. The second counts for whatever a
+program moves. At 50 % a joint move ran at 13.3 instead of 26.6 °/s, and a path of 10 s took 19.9 s. `getSpeed` asks for
+it, `setSpeed` changes it.
+
+**A stop** (`stop` for a joint move, `stop_trajectory` for a path) works from any program. The arm goes on at full speed
+for about 35 ms, then the speed dies away. Altogether it goes as far as in 0.10 to 0.16 s at its speed: 8 to 10 mm from 51
+to 78 mm/s. It stands to 99 % after 0.22 s, and `robotState` says so after 0.32 s. A stop that comes before the arm has
+begun is obeyed too (8 of 8).
+
+**When nobody is there any more:** the whole path is in the controller, so the arm follows it to the end when its program
+is killed or the cable is out. Only these end it:
+
+- the emergency stop, and the key on the pendant;
+- another program, if the network is there: `ec-call ADDRESS stop_trajectory --changes`. After a pause
+  `resume_trajectory` lets it go on.
+
+## Tool and user frame
+
+This driver sends joints only, so neither moves its paths, see [the frames file](frames-file.md). For those who send poses
+or read other fields, with F the flange seen from the base, T the tool seen from the flange, and U the user frame seen
+from the base:
+
+| | |
+|---|---|
+| `machinePose`, `get_tcp_pose` without numbers | F T |
+| `machineUserPose` | U⁻¹ F T |
+| `machineFlangePose` | F |
+| `machineUserFlangePose` | U⁻¹ F |
+| `positiveKinematic`, `inverseKinematic` | the tool in use, not the flange |
+| a pose that is uploaded (`pos_type` 1) | the tool for remote, seen from the frame that is sent with it, `ref_frame`. The user frame that is chosen on the pendant does not count |
+
+- There are two tool numbers, one for teach and one for remote. Choosing a tool on the pendant at teach sets both. The
+  pendant shows the one of the mode it is in.
+- The pendant takes the angles in degrees, in the same order: R = Rz Ry Rx.
+- With a user frame on, the joints of an uploaded path were the same as without. With a tool on it was not tried.
+- No call takes a tool or a user frame away again. Zeros still count as set. Only *Clear* on the pendant removes them.
+
+## The logs, ports 8058 and 8059
+
+After the line `all`, port 8058 (chapter 4 of the manual) sends the controller's messages, one in a line: the time, the
+level (0 for errors, 2 for information), the number, a tab and the text, such as `12/25/26,17:21:17 ErrNo: 2:1000` and
+`IP:192.168.1.10 connection`. Whoever connects to port 8055 is in it. Port 8059 (chapter 5) sends the same as fields with
+the byte 0x03 between them. The times are those of the controller's clock.

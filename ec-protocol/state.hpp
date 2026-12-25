@@ -28,8 +28,8 @@ struct State {
     ControllerTime time;
 
     Joints commanded;          ///< rad, where the controller wants the joints. No measurement
-    Eigen::Isometry3d flange;  ///< m, in the frame of the base. It belongs to `commanded`
-    Joints speed;              ///< rad/s, of the motors, 21 ms after the command, without a sign
+    Eigen::Isometry3d flange;  ///< m, in the frame of the base. At most 1 ms off `commanded`
+    Joints speed;              ///< rad/s, of the motors, about 22 ms after the command, no sign
 
     Activity activity;
     Key key;
