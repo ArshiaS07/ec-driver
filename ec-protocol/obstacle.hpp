@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace ec {
@@ -26,5 +27,8 @@ std::vector<Obstacle> obstacles(const State& state);
 
 /// The command that removes it. None if that takes a person.
 std::optional<Command> remedy(Obstacle obstacle);
+
+/// In words for a person, such as "the key is not at remote".
+std::string_view describe(Obstacle obstacle);
 
 }  // namespace ec

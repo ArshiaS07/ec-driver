@@ -4,6 +4,10 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <optional>
+#include <set>
+#include <string_view>
+
 using namespace ec;
 using testing::ElementsAre;
 using testing::IsEmpty;
@@ -64,6 +68,17 @@ TEST(Remedy, IsACommandUnlessItTakesAPerson) {
     EXPECT_EQ(remedy(Obstacle::alarm), calls::clear_alarm());
     EXPECT_EQ(remedy(Obstacle::not_synchronised), calls::synchronise());
     EXPECT_EQ(remedy(Obstacle::servos_off), calls::switch_servos(true));
+}
+
+TEST(Describe, HasOtherWordsForEach) {
+    using enum Obstacle;
+    std::set<std::string_view> all;
+    for (const Obstacle obstacle :
+         {emergency_stop, key, other_motion, collision, alarm, not_synchronised, servos_off}) {
+        all.insert(describe(obstacle));
+    }
+    EXPECT_EQ(all.size(), 7);
+    EXPECT_EQ(describe(key), "the key is not at remote");
 }
 
 }  // namespace

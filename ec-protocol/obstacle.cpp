@@ -42,4 +42,24 @@ std::optional<Command> remedy(Obstacle obstacle) {
     std::unreachable();
 }
 
+std::string_view describe(Obstacle obstacle) {
+    switch (obstacle) {
+    case Obstacle::emergency_stop:
+        return "the emergency stop is pressed";
+    case Obstacle::key:
+        return "the key is not at remote";
+    case Obstacle::other_motion:
+        return "the arm is on another motion";
+    case Obstacle::collision:
+        return "the arm has touched something";
+    case Obstacle::alarm:
+        return "the controller has an alarm";
+    case Obstacle::not_synchronised:
+        return "the servos are not synchronised";
+    case Obstacle::servos_off:
+        return "the servos are off";
+    }
+    std::unreachable();
+}
+
 }  // namespace ec
