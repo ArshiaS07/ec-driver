@@ -12,6 +12,10 @@ using namespace std::chrono_literals;
 /// How long after the command the motors turn (docs/controller.md).
 constexpr auto kMotorDelay = 21ms;
 
+/// From clearing the alarm of an emergency stop until all brakes are open: 4.0 to 4.2 s once, and 4.0
+/// to 4.5 s another time.
+constexpr auto kOpening = 4200ms;
+
 // Nobody has measured these on the real one. A program must not count on them being 0.
 constexpr auto kSwitching = 100ms;  // from the call until the state shows the servos on, or off
 constexpr auto kStarting = 20ms;    // from the call until the arm moves
@@ -79,18 +83,21 @@ bool Controller::switch_servos(bool on, Time now) {
 }
 
 bool Controller::synchronise(Time now) {
-    if (emergency_stop_) {
+    if (emergency_stop_ || alarm_ || !brakes_open(now)) {
         return false;
     }
     synchronised_.turn(true, now, kSwitching);
     return true;
 }
 
-bool Controller::clear_alarm() {
+bool Controller::clear_alarm(Time now) {
     if (emergency_stop_) {
         return false;
     }
     alarm_ = false;
+    if (!brakes_open_.wanted()) {
+        brakes_open_.turn(true, now, kOpening);
+    }
     return true;
 }
 
@@ -179,6 +186,7 @@ void Controller::press_emergency_stop(Time now) {
     raise_alarm(now);
     emergency_stop_ = true;
     synchronised_.turn(false, now);
+    brakes_open_.turn(false, now);
 }
 
 void Controller::release_emergency_stop() {

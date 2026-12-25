@@ -74,11 +74,12 @@ struct AnArm : testing::Test {
         simulator.with([](Controller& it, Time) { it = Controller(ec66(), kHome); });
     }
 
-    Robot robot(std::chrono::milliseconds settle = 5ms) {
+    Robot robot(std::chrono::milliseconds settle = 5ms, std::chrono::milliseconds patience = 10s) {
         return Robot::connect("127.0.0.1",
                               {.calls = {.port = simulator.calls(), .answer_within = 300ms},
                                .states = {.port = simulator.states(), .silence = 300ms},
-                               .settle = settle})
+                               .settle = settle,
+                               .patience = patience})
             .value();
     }
     PoweredRobot powered() { return robot().power_up({}).value(); }
@@ -98,10 +99,16 @@ struct AnArm : testing::Test {
         });
     }
 
-    /// The names of the calls that came, without those that only ask.
+    /// The names of the calls that came.
     std::vector<std::string> heard() {
         const std::scoped_lock lock(mutex);
         return calls;
+    }
+
+    /// The same without those that only ask.
+    std::vector<std::string> changes() {
+        return heard() | std::views::filter(std::not_fn(only_asks)) |
+               std::ranges::to<std::vector>();
     }
 
     void listen(std::string_view line, Reply& reply) {
@@ -186,7 +193,42 @@ TEST_F(AnArm, IsPutInOrderFirst) {
     });
     const PoweredRobot arm = powered();
     EXPECT_TRUE(state().servos_on);
-    EXPECT_THAT(heard(), ElementsAre("clearAlarm", "syncMotorStatus", "set_servo_status"));
+    EXPECT_THAT(changes(), ElementsAre("clearAlarm", "syncMotorStatus", "set_servo_status"));
+    EXPECT_THAT(heard(), Contains("get_servo_brake_off_status").Times(testing::Ge(30)));
+}
+
+TEST_F(AnArm, GetsAStopRequestWhileItsBrakesAreClosed) {
+    let([](Controller& it, Time now) {
+        it.press_emergency_stop(now);
+        it.release_emergency_stop();
+    });
+    std::stop_source stop;
+    std::jthread asking;
+    change = [&](const std::string& call, const Reply&) {
+        if (call == "get_servo_brake_off_status") {
+            asking = std::jthread([&] { stop.request_stop(); });
+        }
+    };
+    const auto begin = Clock::now();
+    expect_error(robot().power_up(stop.get_token()), Error::Kind::stopped, "asked to stop");
+    EXPECT_LT(Clock::now() - begin, 1s);
+    EXPECT_THAT(changes(), ElementsAre("clearAlarm"));
+}
+
+TEST_F(AnArm, MayHaveBrakesThatDoNotOpen) {
+    let([](Controller& it, Time now) {
+        it.press_emergency_stop(now);
+        it.release_emergency_stop();
+    });
+    change = [&](const std::string& call, Reply& reply) {
+        if (call == "get_servo_brake_off_status") {
+            reply.line.replace(reply.line.find('['), 13, "[1,1,1,1,1,0]");
+        }
+    };
+    expect_error(robot(5ms, 300ms).power_up({}), Error::Kind::timeout,
+                 "the servos are not synchronised, and its remedy: the brakes are not open after ");
+    EXPECT_THAT(changes(), ElementsAre("clearAlarm"));
+    EXPECT_THAT(heard(), Contains("get_servo_brake_off_status").Times(testing::Ge(2)));
 }
 
 TEST_F(AnArm, IsFreedFromACollision) {

@@ -18,7 +18,7 @@ namespace ec::calls {
 /// 2.2.1.2: on opens the brakes, off closes them.
 Command switch_servos(bool on);
 
-/// 2.2.1.3: the servos take over the positions of the encoders.
+/// 2.2.1.3: the servos take over the positions of the encoders. All brakes have to be open.
 Command synchronise();
 
 /// 2.2.1.4
@@ -38,6 +38,9 @@ Question<std::string> last_alarms();
 
 /// 2.2.8.1: the version of the controller's software, such as "V3.15.3" with its quotation marks.
 Question<std::string> version();
+
+/// 2.2.11.1: whether all brakes are open. They close in an emergency stop.
+Question<bool> brakes_open();
 
 /// 2.2.3.1: every joint turns by its own way, and all arrive together. `speed` is a part of the
 /// highest, from 0.0001 to 1.

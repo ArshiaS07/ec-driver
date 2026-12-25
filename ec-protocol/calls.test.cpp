@@ -36,6 +36,8 @@ TEST(Calls, AreTheLinesOfTheManual) {
               R"({"jsonrpc":"2.0","method":"getAlarmNum","id":1})");
     EXPECT_EQ(line(calls::version().request),
               R"({"jsonrpc":"2.0","method":"getSoftVersion","id":1})");
+    EXPECT_EQ(line(calls::brakes_open().request),
+              R"({"jsonrpc":"2.0","method":"get_servo_brake_off_status","id":1})");
     EXPECT_EQ(line(calls::clear_collision()),
               R"({"jsonrpc":"2.0","method":"resetCollisionState","id":1})");
     EXPECT_EQ(line(calls::stop()), R"({"jsonrpc":"2.0","method":"stop","id":1})");
@@ -77,6 +79,15 @@ TEST(Calls, ReadTheOtherAnswers) {
     EXPECT_DOUBLE_EQ(calls::slider().read("50").value(), 0.5);
     EXPECT_EQ(calls::version().read(R"("V3.15.3")").value(), R"("V3.15.3")");
     EXPECT_EQ(calls::last_alarms().read("[1,2]").value(), "[1,2]");
+}
+
+TEST(TheBrakes, AreOpenWhenAllOfThemAre) {
+    const auto question = calls::brakes_open();
+    EXPECT_TRUE(question.read("[1,1,1,1,1,1]").value());
+    EXPECT_FALSE(question.read("[1,1,0,1,1,1]").value()) << "they open one after the other";
+    EXPECT_FALSE(question.read("[0,0,0,0,0,0]").value());
+    EXPECT_FALSE(question.read("[]").value());
+    EXPECT_FALSE(question.read("1").has_value());
 }
 
 TEST(TheLengths, MakeAnArm) {

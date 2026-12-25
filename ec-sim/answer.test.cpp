@@ -204,6 +204,9 @@ TEST_F(Asked, IsPutInOrderAfterAnEmergencyStop) {
     EXPECT_FALSE(does(calls::clear_alarm()));
     it.release_emergency_stop();
     EXPECT_TRUE(does(calls::clear_alarm()));
+    EXPECT_EQ(to(calls::brakes_open().request), "[0,0,0,0,0,0]");
+    now += 5s;
+    EXPECT_EQ(to(calls::brakes_open().request), "[1,1,1,1,1,1]");
     EXPECT_TRUE(does(calls::synchronise()));
     now += 1s;
     EXPECT_TRUE(does(calls::switch_servos(true)));

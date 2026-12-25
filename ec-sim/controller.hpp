@@ -30,13 +30,14 @@ public:
     // What a program can tell it. The answer is false if it does not do it.
     bool switch_servos(bool on, Time now);
     bool synchronise(Time now);
-    bool clear_alarm();
+    bool clear_alarm(Time now);
     bool clear_collision();
     bool move_joints(const Joints& to, double speed, Time now);
     bool stop(Time now);  ///< a joint move
     bool start_upload(std::size_t points, Time now);
     void add_point(const JointPoint& point);
     Upload check_upload() const;
+    bool brakes_open(Time now) const { return brakes_open_.at(now); }
     bool start_trajectory(double rate, Time now);  ///< the arm has to be at its first point
     bool stop_trajectory(Time now);
 
@@ -78,7 +79,7 @@ private:
 
     Arm arm_;
     Key key_ = Key::remote;
-    Switch servos_{false}, synchronised_{true};
+    Switch servos_{false}, synchronised_{true}, brakes_open_{true};
     bool emergency_stop_ = false, collision_ = false, alarm_ = false;
     bool paused_ = false;
 

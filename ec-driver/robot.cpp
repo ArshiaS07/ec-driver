@@ -18,12 +18,13 @@ namespace ec {
 namespace {
 
 using namespace std::chrono_literals;
+using Clock = std::chrono::steady_clock;
 
 /// The arm is at a place when every joint is as near as this. At the end of 117 paths it was within
 /// 0.0001 degrees.
 constexpr double kNear = 0.01 * kDegree;
 
-constexpr auto kGoneWithin = 10s;   // an obstacle, after its remedy
+constexpr auto kAskAgain = 100ms;   // whether the brakes are open
 constexpr auto kBegunWithin = 5s;   // a motion, after its last command
 constexpr auto kStandsWithin = 2s;  // the arm, after a stop. An emergency stop takes 0.15 s
 constexpr auto kStandsFor = 500ms;  // then it counts as stopped
@@ -66,26 +67,54 @@ Result<void> carry_out(Client& client, const Command& command) {
     });
 }
 
+/// An error if a stop is requested meanwhile, or if the arm can no longer be seen.
+Result<void> let_pass(std::chrono::milliseconds time, const Monitor& monitor,
+                      const std::stop_token& stop) {
+    const auto never = [](const State&) { return false; };
+    const auto over = monitor.wait_for(never, stop, time);
+    if (over.error().kind != Error::Kind::timeout) {
+        return std::unexpected(over.error());
+    }
+    return {};
+}
+
+/// The states say nothing about the brakes, so this has to ask.
+Result<void> wait_for_brakes(Client& client, const Monitor& monitor,
+                             std::chrono::milliseconds patience, const std::stop_token& stop) {
+    const auto question = calls::brakes_open();
+    for (const auto end = Clock::now() + patience; Clock::now() < end;) {
+        const auto open = client.call(question.request).and_then(question.read);
+        if (!open) {
+            return std::unexpected(open.error());
+        }
+        if (*open) {
+            return {};
+        }
+        if (const auto passed = let_pass(kAskAgain, monitor, stop); !passed) {
+            return passed;
+        }
+    }
+    return failed(Error::Kind::timeout, std::format("the brakes are not open after {}", patience));
+}
+
 /// Removes what is in the way, and gives the controller a rest after that.
 Result<void> remove(Obstacle obstacle, Client& client, const Monitor& monitor,
-                    std::chrono::milliseconds settle, const std::stop_token& stop) {
+                    const RobotSettings& settings, const std::stop_token& stop) {
     const auto another = [&](const State& now) {
         const auto left = obstacles(now);
         return left.empty() || left.front() != obstacle;
     };
-    const auto gone = carry_out(client, remedy(obstacle).value()).and_then([&] {
-        return monitor.wait_for(another, stop, kGoneWithin);
-    });
+    const auto possible = obstacle == Obstacle::not_synchronised
+                              ? wait_for_brakes(client, monitor, settings.patience, stop)
+                              : Result<void>();
+    const auto gone =
+        possible.and_then([&] { return carry_out(client, remedy(obstacle).value()); })
+            .and_then([&] { return monitor.wait_for(another, stop, settings.patience); });
     if (!gone) {
         return failed(gone.error().kind, std::format("{}, and its remedy: {}", describe(obstacle),
                                                      gone.error().message));
     }
-    const auto never = [](const State&) { return false; };
-    const auto rest = monitor.wait_for(never, stop, settle);
-    if (rest.error().kind != Error::Kind::timeout) {
-        return std::unexpected(rest.error());
-    }
-    return {};
+    return let_pass(settings.settle, monitor, stop);
 }
 
 /// The state from which the motion can begin, or why it cannot.
@@ -207,7 +236,7 @@ struct Moving {
 Result<Robot> Robot::connect(const std::string& host, const RobotSettings& settings) {
     return Monitor::connect(host, settings.states).and_then([&](const Monitor& monitor) {
         return Client::connect(host, settings.calls).transform([&](const Client& client) {
-            return Robot(monitor, client, settings.settle);
+            return Robot(monitor, client, settings);
         });
     });
 }
@@ -247,7 +276,7 @@ Result<PoweredRobot> Robot::power_up(const std::stop_token& stop) {
         if (next == Obstacle::servos_off) {
             power = std::make_shared<Power>(monitor_, client_);
         }
-        if (const auto gone = remove(next, client_, monitor_, settle_, stop); !gone) {
+        if (const auto gone = remove(next, client_, monitor_, settings_, stop); !gone) {
             return std::unexpected(gone.error());
         }
     }

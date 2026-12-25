@@ -28,6 +28,9 @@ struct RobotSettings {
     /// The rest after each step of power_up(). In the example of the manual (2.2.9.10) it is half a
     /// second, and a whole one after the servos.
     std::chrono::milliseconds settle{1'000};
+
+    /// For each step of power_up(). After an emergency stop the brakes need 4.5 s to open.
+    std::chrono::milliseconds patience{10'000};
 };
 
 // Behind the two types that follow. Their destructors do what the types promise.
@@ -88,12 +91,13 @@ public:
     Result<PoweredRobot> power_up(const std::stop_token& stop);
 
 private:
-    Robot(Monitor monitor, Client client, std::chrono::milliseconds settle)
-        : monitor_(std::move(monitor)), client_(std::move(client)), settle_(settle) {}
+    Robot(Monitor monitor, Client client, RobotSettings settings)
+        : monitor_(std::move(monitor)), client_(std::move(client)), settings_(std::move(settings)) {
+    }
 
     Monitor monitor_;
     Client client_;
-    std::chrono::milliseconds settle_;
+    RobotSettings settings_;
 };
 
 }  // namespace ec

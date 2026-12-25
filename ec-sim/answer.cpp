@@ -101,6 +101,12 @@ constexpr auto kCalls = std::to_array<Call>({
     {"getSoftVersion", false, [](Controller&, P, Time) { return json("simulated"); }},
     {"getAlarmNum", false, [](Controller&, P, Time) { return std::string("[]"); }},
     {"getSpeed", false, [](Controller&, P, Time) { return json(100.0); }},
+    {"get_servo_brake_off_status", false,
+     [](Controller& c, P, Time t) {
+         std::array<int, 6> joints;
+         joints.fill(c.brakes_open(t) ? 1 : 0);
+         return json(joints);
+     }},
     {"check_trajectory", false,
      [](Controller& c, P, Time) { return json(std::to_underlying(c.check_upload())); }},
     {"set_servo_status", true,
@@ -108,7 +114,7 @@ constexpr auto kCalls = std::to_array<Call>({
          return json(c.switch_servos(number(p, "status", 0, 1) == 1, t));
      }},
     {"syncMotorStatus", true, [](Controller& c, P, Time t) { return json(c.synchronise(t)); }},
-    {"clearAlarm", true, [](Controller& c, P, Time) { return json(c.clear_alarm()); }},
+    {"clearAlarm", true, [](Controller& c, P, Time t) { return json(c.clear_alarm(t)); }},
     {"resetCollisionState", true, [](Controller& c, P, Time) { return json(c.clear_collision()); }},
     {"moveByJoint", true,
      [](Controller& c, P p, Time t) {

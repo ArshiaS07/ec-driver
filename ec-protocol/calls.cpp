@@ -26,10 +26,11 @@ Joints in_degrees(const Joints& joints) {
     return joints / kDegree;
 }
 
-Result<double> number(const std::string& result) {
-    double value = 0;
+template <class T>
+Result<T> as(const std::string& result) {
+    T value{};
     if (glz::read_json(value, result)) {
-        return std::unexpected(Error{Error::Kind::unexpected, "this is no number: " + result});
+        return std::unexpected(Error{Error::Kind::unexpected, "the result " + result});
     }
     return value;
 }
@@ -54,13 +55,13 @@ Command clear_alarm() {
 
 Question<double> length(int index) {
     return {request("getDH", "index", index), [](const std::string& result) {
-                return number(result).transform([](double value) { return value * kMillimetre; });
+                return as<double>(result).transform([](double mm) { return mm * kMillimetre; });
             }};
 }
 
 Question<double> slider() {
     return {request("getSpeed"), [](const std::string& result) {
-                return number(result).transform([](double value) { return value * kPercent; });
+                return as<double>(result).transform([](double part) { return part * kPercent; });
             }};
 }
 
@@ -70,6 +71,14 @@ Question<std::string> last_alarms() {
 
 Question<std::string> version() {
     return {request("getSoftVersion"), as_it_is};
+}
+
+Question<bool> brakes_open() {
+    return {request("get_servo_brake_off_status"), [](const std::string& result) {
+                return as<std::array<int, 6>>(result).transform([](const auto& joints) {
+                    return std::ranges::all_of(joints, [](int open) { return open == 1; });
+                });
+            }};
 }
 
 Command clear_collision() {

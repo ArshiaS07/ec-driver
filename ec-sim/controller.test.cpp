@@ -283,15 +283,23 @@ TEST_F(TheController, WantsItsOrderAfterAnEmergencyStop) {
     it.press_emergency_stop(now);
     now += 1s;
     EXPECT_FALSE(state().synchronised);
-    EXPECT_FALSE(it.clear_alarm()) << "the button is still pressed";
+    EXPECT_FALSE(it.clear_alarm(now)) << "the button is still pressed";
     EXPECT_FALSE(it.synchronise(now));
 
     it.release_emergency_stop();
     EXPECT_EQ(activity(), Activity::alarm);
     EXPECT_FALSE(it.switch_servos(true, now));
-    EXPECT_TRUE(it.clear_alarm());
+    EXPECT_FALSE(it.synchronise(now));
+    EXPECT_FALSE(it.brakes_open(now));
+    EXPECT_TRUE(it.clear_alarm(now));
     EXPECT_EQ(activity(), Activity::still);
     EXPECT_FALSE(it.switch_servos(true, now)) << "it is not synchronised";
+    now += 4s;
+    EXPECT_TRUE(it.clear_alarm(now)) << "once more changes nothing";
+    EXPECT_FALSE(it.brakes_open(now));
+    EXPECT_FALSE(it.synchronise(now)) << "the brakes are still closed";
+    now += 200ms;
+    EXPECT_TRUE(it.brakes_open(now));
     EXPECT_TRUE(it.synchronise(now));
     EXPECT_FALSE(state().synchronised) << "that takes a moment";
     now += 1s;
