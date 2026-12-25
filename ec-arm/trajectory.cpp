@@ -13,7 +13,7 @@ namespace {
 
 using Reason = PlanError::Reason;
 
-// Joints that move evenly move the flange on an arc. On an arm of 0.8 m, a step of 3 mm keeps it
+// Joints that move evenly move the tool on an arc. On an arm of 0.8 m, a step of 3 mm keeps it
 // within 0.002 mm of the straight line (chord^2 / 8 r).
 constexpr double kStep = 0.003;        // m
 constexpr double kTurn = 1 * kDegree;  // rad
@@ -41,21 +41,33 @@ std::optional<PlanError> first_mistake(std::span<const Waypoint> path) {
 
 /// The path with waypoints added between those that are more than a step apart. Its own stay as they
 /// are, so a pause is still the same pose twice.
-std::vector<Waypoint> filled(std::span<const Waypoint> path) {
+std::vector<Waypoint> filled(std::span<const Waypoint> path, const Eigen::Isometry3d& tool) {
+    // When the tool turns, the flange at its other end goes around it, and no farther than a step.
+    const double turn = std::min(kTurn, kStep / tool.translation().norm());
     std::vector<Waypoint> all{path.front()};
     for (const auto& [from, to] : path | std::views::adjacent<2>) {
-        const Eigen::Vector3d way = to.flange.translation() - from.flange.translation();
-        const Eigen::Quaterniond begin(from.flange.linear()), end(to.flange.linear());
-        const double steps = std::max(way.norm() / kStep, begin.angularDistance(end) / kTurn);
+        const Eigen::Vector3d way = to.pose.translation() - from.pose.translation();
+        const Eigen::Quaterniond begin(from.pose.linear()), end(to.pose.linear());
+        const double steps = std::max(way.norm() / kStep, begin.angularDistance(end) / turn);
         for (int i = 1; i < steps; ++i) {
             const double share = i / std::ceil(steps);
             all.push_back({from.time + share * (to.time - from.time),
-                           Eigen::Translation3d(from.flange.translation() + share * way) *
+                           Eigen::Translation3d(from.pose.translation() + share * way) *
                                begin.slerp(share, end)});
         }
         all.push_back(to);
     }
     return all;
+}
+
+/// Where the flange is while the tool is on the path, seen from the base. Between two waypoints it
+/// goes on a curve when the tool goes straight and turns, so they have to be close together already.
+std::vector<Waypoint> of_the_flange(std::vector<Waypoint> path, const Frames& frames) {
+    const Eigen::Isometry3d flange = frames.tool.inverse();  // seen from the tool
+    for (Waypoint& waypoint : path) {
+        waypoint.pose = frames.work * waypoint.pose * flange;
+    }
+    return path;
 }
 
 /// The same position of the arm, with every joint on the turn that is nearest to `reference`.
@@ -211,11 +223,11 @@ Arm ec66() {
 }
 
 std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
-                                          const Joints& near) {
+                                          const Joints& near, const Frames& frames) {
     if (const auto mistake = first_mistake(path)) {
         return std::unexpected(*mistake);
     }
-    return solved(arm.geometry, filled(path), near)
+    return solved(arm.geometry, of_the_flange(filled(path, frames.tool), frames), near)
         .transform(sampled)
         .and_then([&](auto points) { return checked(arm.limits, std::move(points)); })
         .transform([](auto points) { return Trajectory(std::move(points)); });

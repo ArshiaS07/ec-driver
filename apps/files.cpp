@@ -49,7 +49,7 @@ Arm read_arm(const std::string& file) {
 std::string summary(std::span<const Waypoint> path) {
     double length = 0;
     for (const auto& [from, to] : path | std::views::adjacent<2>) {
-        length += (to.flange.translation() - from.flange.translation()).norm();
+        length += (to.pose.translation() - from.pose.translation()).norm();
     }
     return std::format("{} points, {:.2f} m in {:.1f} s", path.size(), length,
                        path.empty() ? 0 : path.back().time.count());

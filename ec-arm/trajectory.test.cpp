@@ -98,17 +98,49 @@ TEST(Plan, TurnsInPlace) {
     }
 }
 
+/// A rod with something at its end that looks to the side, over a table that stands askew.
+const Frames kRod{.tool = Eigen::Translation3d(0.04, -0.01, 0.28) *
+                          Eigen::AngleAxisd(0.7, Vector3d(1, 2, -1).normalized()),
+                  .work = Eigen::Translation3d(-0.45, 0.1, 0.05) *
+                          Eigen::AngleAxisd(1.2, Vector3d(0.1, -0.2, 1).normalized())};
+
+TEST(Plan, MovesTheToolInTheWorkFrame) {
+    // From where the tool is when the arm is at home
+    const Eigen::Isometry3d start = kRod.work.inverse() * kStart * kRod.tool;
+    const Vector3d way(0.06, -0.05, 0.03);
+    const double turn = 0.6;
+    const Eigen::Isometry3d end =
+        Eigen::Translation3d(way) * start * Eigen::AngleAxisd(turn, Vector3d(3, 1, 2).normalized());
+    const Path path{{0s, start}, {6s, end}};
+    const auto trajectory = plan(kArm, path, kHome, kRod);
+    ASSERT_TRUE(trajectory.has_value()) << describe(trajectory.error());
+    EXPECT_LT(farthest(trajectory->start(), kHome), 1e-9);
+    EXPECT_TRUE((forward(kArm.geometry, trajectory->points().back().joints) * kRod.tool)
+                    .isApprox(kRod.work * end, 1e-9));
+
+    double off = 0;
+    for (const auto& [time, joints] : trajectory->points()) {
+        const Eigen::Isometry3d tool =
+            kRod.work.inverse() * forward(kArm.geometry, joints) * kRod.tool;
+        const Vector3d gone = tool.translation() - start.translation();
+        const double share = gone.dot(way) / way.squaredNorm();
+        off = std::max(off, (gone - share * way).norm());
+        const Eigen::AngleAxisd turned(start.linear().transpose() * tool.linear());
+        EXPECT_NEAR(turned.angle(), share * turn, 1e-4);
+    }
+    EXPECT_LT(off, 1e-5);
+}
+
 TEST(Plan, PassesEveryWaypointInTime) {
     const Path path{{0s, kStart},
                     {1s, moved(0.02, 0, 0)},
                     {2s, moved(0.05, 0.03, 0)},
                     {4s, moved(0, 0.06, -0.05)}};
     const auto trajectory = planned(path);
-    for (const auto& [time, flange] : path) {
+    for (const auto& [time, pose] : path) {
         const auto& [then, joints] = at(trajectory, time);
         EXPECT_NEAR(then.count(), time.count(), 1e-9);
-        EXPECT_LT((forward(kArm.geometry, joints).translation() - flange.translation()).norm(),
-                  1e-9);
+        EXPECT_LT((forward(kArm.geometry, joints).translation() - pose.translation()).norm(), 1e-9);
     }
 }
 

@@ -70,14 +70,14 @@ TEST(PathFile, HasTheScalarOfTheQuaternionLast) {
     ASSERT_TRUE(path.has_value()) << path.error();
     const Vector3d axis = Vector3d(1, 2, 3).normalized();
     const double turn = 2 * std::acos(0.927362);
-    EXPECT_TRUE(path->front().flange.linear().isApprox(AngleAxisd(turn, axis).matrix(), 1e-6));
+    EXPECT_TRUE(path->front().pose.linear().isApprox(AngleAxisd(turn, axis).matrix(), 1e-6));
 }
 
 TEST(PathFile, MayRoundAQuaternionToFourDecimals) {
     const auto path = parse_path("0 0 0 0 0.7071 0 0 0.7071");  // 7e-6 too short
 
     ASSERT_TRUE(path.has_value()) << path.error();
-    const auto turn = path->front().flange.linear();
+    const auto turn = path->front().pose.linear();
     EXPECT_TRUE(turn.isApprox(AngleAxisd(pi / 2, Vector3d::UnitX()).matrix(), 1e-12));
 }
 
@@ -88,7 +88,7 @@ TEST(PathFile, MayHoldCommentsEmptyLinesAndAnyBlanks) {
 
     ASSERT_TRUE(path.has_value()) << path.error();
     ASSERT_THAT(*path, SizeIs(2));
-    EXPECT_EQ(path->front().flange.translation().z(), 0.436);
+    EXPECT_EQ(path->front().pose.translation().z(), 0.436);
     EXPECT_EQ(path->back().time, 2500ms);
 }
 
