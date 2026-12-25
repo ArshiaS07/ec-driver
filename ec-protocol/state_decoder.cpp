@@ -134,7 +134,7 @@ void put(std::span<std::byte, kFrameSize> frame, std::size_t place, const Joints
 /// As to_pose() reads it.
 Joints to_numbers(const Eigen::Isometry3d& pose) {
     const Eigen::Vector3d zyx = pose.linear().canonicalEulerAngles(2, 1, 0);
-    return (Joints() << pose.translation() / kMillimetre, zyx.reverse()).finished();
+    return (Joints() << pose.translation() / kMillimetre, zyx[2], zyx[1], zyx[0]).finished();
 }
 
 /// A frame begins with its size and ends with the matching word.
