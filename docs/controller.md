@@ -29,8 +29,10 @@ fields.
 - **Where the arm really is:** `get_actual_joint` (2.2.2.69) asks the motors. They are 22.4 ms behind the command, and at
   rest within 0.0002° of it.
 - **Joints and flange of a state** are not always of the same moment. On an uploaded path they are in 96 to 100 % of the
-  states, in a joint move in none: up to 1 ms apart, which was 0.18 mm at 113 mm/s. So the joints are the better source,
-  and the flange follows from them.
+  states, in a joint move in none: up to 1 ms apart, once 1.8 ms, which was 0.18 mm at 99 mm/s. So the joints are the
+  better source, and the flange follows from them.
+- **The `timestamp` of a state** can be off by 1 ms. On an uploaded path, 24 of 451 states had all their joints 0.9 to
+  1.2 ms ahead of or behind it: 0.08 mm at 78 mm/s. All other states were within 0.014 mm of the path.
 - **From one state to the next** it takes 8 to 10 ms in 99 of 100 cases, 27 ms at most, and 8.5 ms on average.
 - **Sometimes nothing comes** for 0.21 to 0.25 s: 15 times in 76 minutes on 25 December, and once for 0.43 s, but never
   in the 40 minutes before them. Most likely a packet was lost on the way: a Linux kernel waits for 200 ms, and a tick
