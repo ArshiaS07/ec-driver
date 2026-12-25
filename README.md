@@ -16,10 +16,63 @@ git -C $VCPKG_ROOT pull
 cmake --workflow --preset release
 ```
 
-The first build also builds the libraries: Asio, Eigen, Glaze and GoogleTest. The program is then in
+The first build also builds the libraries: Asio, CLI11, Eigen, Glaze and GoogleTest. The programs are then in
 `build/release/apps/`.
 
-## Record
+## Programs
+
+| Program | What it does | The arm |
+|---|---|---|
+| `ec-info` | asks the controller for its version, the lengths of its arm, the last alarms | rests |
+| `ec-monitor` | shows what the arm is doing | is only watched |
+| `ec-record` | records what the arm is doing | is only watched |
+| `ec-plan` | says whether the arm can follow a path | is not needed |
+| `ec-move` | turns joints to a place | **moves** |
+| `ec-play` | follows a path | **moves** |
+| `ec-call` | sends one call of the SDK manual. One that may change something needs `--changes` | depends on the call |
+| `ec-sim` | plays a controller with its arm | is simulated |
+
+Each has `--help`. The exit code is 0 if all went well, 1 if not, and 2 for wrong arguments.
+
+### Without an arm
+
+`ec-sim` is an arm at the address 127.0.0.1. All other programs work with it, in another terminal:
+
+```
+ec-sim --from 174 -95 91 -86 90 -6
+```
+
+```
+ec-monitor 127.0.0.1
+ec-move 127.0.0.1 --joint 6 --by 10
+```
+
+A word typed into `ec-sim` lets something happen to its arm: `stop` presses the emergency stop, `teach` turns the key.
+
+### Follow a path
+
+A [path](docs/path-file.md) says where the flange is to be, and when. `ec-info` writes the [arm](docs/arm-file.md) into a
+file, with its lengths and limits:
+
+```
+ec-info 192.168.1.200 --save arm.yaml
+ec-plan path.txt --arm arm.yaml --from 174 -95 91 -86 90 -6
+ec-play 192.168.1.200 path.txt --arm arm.yaml
+```
+
+`ec-play` checks the whole path before anything moves: whether the arm reaches every point, and whether each joint stays
+within its limits. Then it asks. After a `y` it switches the servos on, turns the joints slowly to the start of the path,
+follows it, and switches the servos off. `ec-move` does the same with a single motion.
+
+- The key on the pendant has to be at remote. If the emergency stop is pressed, or somebody else moves the arm, nothing is
+  sent.
+- **Nobody checks what is in the way** of the arm, on the path or on the way to its start.
+- **Ctrl-C stops the arm**, and so does closing the terminal. Whatever ends the program, the servos go off. Only `kill -9`,
+  a failing PC or a broken cable prevent that, so this does not replace a hand at the emergency stop. When the arm gets
+  out of sight, the program says so within about a second.
+- `--journal calls.jsonl` writes every call and its answer into a [journal](docs/journal.md).
+
+### Record
 
 `ec-record` stores every byte that the controller says about the arm, with the time at which it came, until Ctrl-C or,
 with `--seconds 60`, for a time:
@@ -28,11 +81,8 @@ with `--seconds 60`, for a time:
 ec-record 192.168.1.200 arm.bsr
 ```
 
-It only listens. Other programs can listen at the same time, and move the arm. An hour takes 440 MB.
-
-If the connection ends, the recording ends too, with exit code 1. What came before is in the file.
-
-## Look at a recording
+It only listens. Other programs can listen at the same time, and move the arm. An hour takes 440 MB. If the connection
+ends, the recording ends too, with exit code 1. What came before is in the file.
 
 The file is one of [pl-record](https://github.com/ArshiaS07/pl-record), whose library `pl::record` reads it.
 `ec::StateDecoder` turns the bytes into states of the arm:
@@ -68,26 +118,23 @@ if (!done) {
 }
 ```
 
-`ec::arm` is the arm as geometry: where the flange is, which joints put it there, and whether the arm can follow a
-[path](docs/path-file.md).
+`ec::arm` is the arm as geometry: where the flange is, which joints put it there, and whether the arm can follow a path.
 
 ```cpp
-#include <ec-arm/arm.hpp>
+#include <ec-arm/arm_file.hpp>
 #include <ec-arm/path_file.hpp>
 #include <ec-arm/trajectory.hpp>
 
-const ec::Geometry geometry{0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343};  // m
-const Eigen::Isometry3d flange = ec::forward(geometry, joints);
-for (const ec::Joints& way : ec::inverse(geometry, flange)) {  // up to eight
+const ec::Arm arm = ec::parse_arm(text_of_the_arm).value();
+const Eigen::Isometry3d flange = ec::forward(arm.geometry, joints);
+for (const ec::Joints& way : ec::inverse(arm.geometry, flange)) {  // up to eight
     // way[0] to way[5], rad
 }
 
-const auto path = ec::parse_path(text);
-const auto trajectory = ec::plan({geometry, limits}, path.value(), joints);
-if (trajectory) {
-    // trajectory->points(): the joints every 20 ms
-} else {
-    // trajectory.error(): why the arm cannot follow the path, and where
+const auto path = ec::parse_path(text_of_the_path);
+const auto trajectory = ec::plan(arm, path.value(), joints);
+if (!trajectory) {
+    std::println("{}", ec::describe(trajectory.error()));  // why the arm cannot follow it, and where
 }
 ```
 
@@ -107,7 +154,7 @@ ec-arm/        the arm as geometry
 ec-protocol/   what the controller says, and what one can say to it
 ec-sim/        a simulated controller with its arm
 ec-driver/     the arm on the network
-apps/          ec-record
+apps/          the programs
 docs/          the files, the controller, and the documents that are cited
 testdata/      frames.bin: three states as the arm sent them
 external/      pl-record, as a submodule

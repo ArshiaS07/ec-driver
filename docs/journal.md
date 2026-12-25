@@ -1,8 +1,8 @@
 # The journal
 
-Every call to the controller, with its times and its answer. A program writes one with `ec::journal()` from
-[`ec-driver/journal.hpp`](../ec-driver/journal.hpp). It tells later what was sent, what the controller refused, and how
-long it took.
+Every call to the controller, with its times and its answer. The programs write one with `--journal calls.jsonl`, and a
+program of your own with `ec::journal()` from [`ec-driver/journal.hpp`](../ec-driver/journal.hpp). It tells later what was
+sent, what the controller refused, and how long it took.
 
 The file is [JSON Lines](https://jsonlines.org): every line is a JSON object of its own. Each is written at once, so the
 file is good until the last call even if the program does not end well.
