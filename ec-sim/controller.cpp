@@ -180,7 +180,7 @@ Done Controller::start_trajectory(double rate, Time now) {
         return std::unexpected("current position does not coincide with the track start point");
     }
     const auto begin = now + kPathAfter + points_.size() * kPathPoint;
-    start(along(points_, rate, begin), true);
+    start(along(points_, rate * speed_, begin), true);
     return {};
 }
 

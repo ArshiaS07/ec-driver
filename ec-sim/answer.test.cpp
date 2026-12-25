@@ -233,8 +233,9 @@ TEST_F(Asked, DrivesAPathAtAnotherRate) {
         }
         EXPECT_TRUE(does(calls::add_point(point)));
     }
+    EXPECT_TRUE(does({{"setSpeed", R"({"value":40})"}}));
     EXPECT_TRUE(does({{"start_trajectory", R"({"speed_percent":50})"}}));
-    now += 1900ms;
+    now += 4900ms;  // both numbers count
     EXPECT_EQ(to({"getRobotState"}), "3");
     now += 200ms;
     EXPECT_EQ(to({"getRobotState"}), "0");

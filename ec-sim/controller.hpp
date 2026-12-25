@@ -40,7 +40,7 @@ public:
     Done clear_alarm(Time now);
     void clear_collision() { collision_ = false; }
     double speed() const { return speed_; }
-    void set_speed(double part) { speed_ = part; }  ///< of the speed of the next joint moves
+    void set_speed(double part) { speed_ = part; }  ///< of the speed of the next motions
     Done move_joints(const Joints& to, double speed, Time now);
     void stop(Time now);  ///< a joint move
     Done start_upload(std::size_t points, Time now);
