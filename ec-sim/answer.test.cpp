@@ -77,6 +77,40 @@ TEST_F(Asked, SaysWhatItCannotDo) {
     }
 }
 
+// What the real one was heard to say
+TEST_F(Asked, RefusesInItsOwnWords) {
+    const auto refuses = [&](const Command& command, const std::string& why) {
+        const auto result = to(command.request);
+        ASSERT_FALSE(result.has_value()) << why;
+        EXPECT_EQ(result.error().message, why + " (-32693)");
+    };
+    refuses(calls::add_point({0s, kHome}), "Current status not allowed push_pos");
+    refuses(calls::end_upload(), "execute start_push_pos first and give correct data");
+    EXPECT_TRUE(does(calls::start_upload(3, kNear)));
+    for (const Seconds time : {0s, 1s, 2s}) {
+        EXPECT_TRUE(does(calls::add_point({time, kNear})));
+    }
+    refuses(calls::start_trajectory(3),
+            "current position does not coincide with the track start point");
+
+    EXPECT_TRUE(does(calls::switch_servos(false)));
+    now += 1s;
+    refuses(calls::start_upload(3, kHome), "Current status not allowed start_push_pos");
+    refuses(calls::check_upload(), "Current status not allowed check trajectory");
+
+    it.press_emergency_stop(now);
+    refuses(calls::switch_servos(false),
+            "Failed to set servo state value, robot is not in stop state.");
+    it.release_emergency_stop();
+    EXPECT_TRUE(does(calls::clear_alarm()));
+    refuses(calls::switch_servos(true),
+            "Failed to set servo state value, robot is not sync, please sync first.");
+    refuses(calls::synchronise(), "Failed to sync motor status, the brake of robot is not opened.");
+
+    it.turn_key(Key::teach, now);
+    refuses(calls::clear_alarm(), "Can't operate, robot must be in remote mode.");
+}
+
 TEST_F(Asked, WantsItsParametersAsInTheManual) {
     const auto refuses = [&](const Request& request) {
         const auto result = to(request);
@@ -159,7 +193,7 @@ TEST_F(Asked, FollowsAPath) {
         }
     };
     upload(4);
-    EXPECT_FALSE(does(calls::end_upload()));
+    EXPECT_TRUE(does(calls::end_upload()));
     EXPECT_EQ(to(calls::check_upload().request), "-1");
     EXPECT_FALSE(does(calls::start_trajectory(3)));
 

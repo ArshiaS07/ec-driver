@@ -71,75 +71,89 @@ bool Controller::ready(Time now) const {
     return key_ == Key::remote && servos_.at(now) && activity(now) == Activity::still;
 }
 
-bool Controller::switch_servos(bool on, Time now) {
-    if (on && (faulty() || !synchronised_.at(now))) {
-        return false;
+Done Controller::switch_servos(bool on, Time now) {
+    if (emergency_stop_ || alarm_ || (on && collision_)) {
+        return std::unexpected("Failed to set servo state value, robot is not in stop state.");
+    }
+    if (on && !synchronised_.at(now)) {
+        return std::unexpected(
+            "Failed to set servo state value, robot is not sync, please sync first.");
     }
     if (servos_.wanted() != on) {
         servos_.turn(on, now, kSwitching);
         drive_.brake(now);
         paused_ = false;
     }
-    return true;
+    return {};
 }
 
-bool Controller::synchronise(Time now) {
+Done Controller::synchronise(Time now) {
     if (emergency_stop_ || alarm_ || !brakes_open(now)) {
-        return false;
+        return std::unexpected("Failed to sync motor status, the brake of robot is not opened.");
     }
     synchronised_.turn(true, now, kSwitching);
-    return true;
+    return {};
 }
 
-bool Controller::clear_alarm(Time now) {
+Done Controller::clear_alarm(Time now) {
     if (emergency_stop_) {
-        return false;
+        return std::unexpected("Failed to clear alarm, the emergency stop is pressed.");
     }
     alarm_ = false;
     if (!brakes_open_.wanted()) {
         brakes_open_.turn(true, now, kOpening);
     }
-    return true;
+    return {};
 }
 
-bool Controller::clear_collision() {
-    collision_ = false;
-    return true;
-}
-
-bool Controller::start(Drive drive, bool trajectory) {
+void Controller::start(Drive drive, bool trajectory) {
     drive_ = std::move(drive);
     on_trajectory_ = trajectory;
-    return true;
 }
 
-bool Controller::move_joints(const Joints& to, double speed, Time now) {
-    return ready(now) &&
-           start(joint_move(drive_.joints(now), to, speed, arm_.limits, now + kStarting), false);
+Done Controller::move_joints(const Joints& to, double speed, Time now) {
+    if (!ready(now)) {
+        return std::unexpected("Current status not allowed moveByJoint");
+    }
+    start(joint_move(drive_.joints(now), to, speed, arm_.limits, now + kStarting), false);
+    return {};
 }
 
-bool Controller::stop(Time now) {
+void Controller::stop(Time now) {
     if (!on_trajectory_) {
         drive_.brake(now);
         paused_ = false;
     }
-    return true;
 }
 
-bool Controller::start_upload(std::size_t points, Time now) {
-    if (drive_.moving(now)) {
-        return false;
+Done Controller::start_upload(std::size_t points, Time now) {
+    if (!ready(now)) {
+        return std::unexpected("Current status not allowed start_push_pos");
     }
     announced_ = points;
     points_.clear();
-    return true;
+    return {};
 }
 
-void Controller::add_point(const JointPoint& point) {
+Done Controller::add_point(const JointPoint& point) {
+    if (announced_ == 0) {
+        return std::unexpected("Current status not allowed push_pos");
+    }
     points_.push_back(point);
+    return {};
 }
 
-Upload Controller::check_upload() const {
+Done Controller::end_upload() const {
+    if (announced_ == 0) {
+        return std::unexpected("execute start_push_pos first and give correct data");
+    }
+    return {};
+}
+
+std::expected<Upload, std::string_view> Controller::check_upload(Time now) const {
+    if (!servos_.at(now)) {
+        return std::unexpected("Current status not allowed check trajectory");
+    }
     if (points_.empty() || points_.size() != announced_) {
         return Upload::wrong_count;
     }
@@ -148,18 +162,22 @@ Upload Controller::check_upload() const {
     return points_.front().time == Seconds(0) && in_order ? Upload::good : Upload::wrong_times;
 }
 
-bool Controller::start_trajectory(double rate, Time now) {
-    return ready(now) && check_upload() == Upload::good &&
-           (points_.front().joints - drive_.joints(now)).cwiseAbs().maxCoeff() < kThere &&
-           start(along(points_, rate, now + kStarting), true);
+Done Controller::start_trajectory(double rate, Time now) {
+    if (!ready(now) || check_upload(now) != Upload::good) {
+        return std::unexpected("Current status not allowed start_trajectory");
+    }
+    if ((points_.front().joints - drive_.joints(now)).cwiseAbs().maxCoeff() > kThere) {
+        return std::unexpected("current position does not coincide with the track start point");
+    }
+    start(along(points_, rate, now + kStarting), true);
+    return {};
 }
 
-bool Controller::stop_trajectory(Time now) {
+void Controller::stop_trajectory(Time now) {
     if (on_trajectory_) {
         drive_.brake(now);
         paused_ = false;
     }
-    return true;
 }
 
 void Controller::turn_key(Key key, Time now) {

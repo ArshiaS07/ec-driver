@@ -42,7 +42,7 @@ struct TheController : testing::Test {
         }
     }
 
-    bool move() { return it.move_joints(kAway, 0.1, now); }
+    Done move() { return it.move_joints(kAway, 0.1, now); }
 
     Controller it;
     Time now{100s};
@@ -123,6 +123,15 @@ TEST_F(TheController, SwitchesItsServosOffButNotOnWhileSomethingIsWrong) {
     EXPECT_FALSE(state().servos_on);
 }
 
+TEST_F(TheController, DoesNothingToItsServosInAnAlarm) {
+    it.raise_alarm(now);
+    EXPECT_FALSE(state().servos_on);
+    EXPECT_FALSE(it.switch_servos(false, now)) << "although they are off";
+    EXPECT_FALSE(it.switch_servos(true, now));
+    EXPECT_TRUE(it.clear_alarm(now));
+    EXPECT_TRUE(it.switch_servos(true, now));
+}
+
 TEST_F(TheController, HasMotorsThatFollowTheCommand) {
     upload({{0s, kHome}, {10s, kHome - Joints::Constant(1)}});
     ASSERT_TRUE(it.start_trajectory(1, now));
@@ -138,7 +147,7 @@ TEST_F(TheController, HasMotorsThatFollowTheCommand) {
 
 TEST_F(TheController, FollowsAnUploadedPath) {
     upload(kPath);
-    EXPECT_EQ(it.check_upload(), Upload::good);
+    EXPECT_EQ(it.check_upload(now), Upload::good);
     EXPECT_TRUE(it.start_trajectory(1, now));
     now += 2020ms;  // it needs 20 ms to begin
     EXPECT_EQ(activity(), Activity::moving);
@@ -165,33 +174,38 @@ TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
     it.switch_servos(false, now);
     now += 1s;
     EXPECT_FALSE(it.start_trajectory(1, now));
+    EXPECT_FALSE(it.check_upload(now));
+    EXPECT_FALSE(it.start_upload(3, now));
 }
 
 TEST_F(TheController, FindsMistakesInAnUpload) {
-    EXPECT_EQ(it.check_upload(), Upload::wrong_count) << "there is none";
+    EXPECT_EQ(it.check_upload(now), Upload::wrong_count) << "there is none";
+    EXPECT_FALSE(it.add_point({0s, kHome}));
+    EXPECT_FALSE(it.end_upload());
 
     upload(kPath);
-    it.add_point({5s, kAway});
-    EXPECT_EQ(it.check_upload(), Upload::wrong_count);
+    EXPECT_TRUE(it.add_point({5s, kAway}));
+    EXPECT_TRUE(it.end_upload()) << "that does not count them";
+    EXPECT_EQ(it.check_upload(now), Upload::wrong_count);
 
     upload({{0s, kHome}, {2s, kHome}, {2s, kAway}});
-    EXPECT_EQ(it.check_upload(), Upload::wrong_times);
+    EXPECT_EQ(it.check_upload(now), Upload::wrong_times);
     EXPECT_FALSE(it.start_trajectory(1, now));
 
     upload({{1s, kHome}, {2s, kHome}, {3s, kAway}});
-    EXPECT_EQ(it.check_upload(), Upload::wrong_times) << "the first one is not at 0";
+    EXPECT_EQ(it.check_upload(now), Upload::wrong_times) << "the first one is not at 0";
 
     upload(kPath);
-    EXPECT_EQ(it.check_upload(), Upload::good) << "the last upload counts";
+    EXPECT_EQ(it.check_upload(now), Upload::good) << "the last upload counts";
 }
 
 TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
     move();
     now += 500ms;
-    EXPECT_TRUE(it.stop_trajectory(now));
+    it.stop_trajectory(now);
     now += 1s;
     EXPECT_EQ(activity(), Activity::moving);
-    EXPECT_TRUE(it.stop(now));
+    it.stop(now);
     now += 1s;
     EXPECT_EQ(activity(), Activity::still);
     EXPECT_GT(farthest(joints(), kAway), 0.01);
@@ -200,10 +214,10 @@ TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
     upload({{0s, here}, {5s, kAway}, {10s, here}});
     ASSERT_TRUE(it.start_trajectory(1, now));
     now += 1s;
-    EXPECT_TRUE(it.stop(now));
+    it.stop(now);
     now += 1s;
     EXPECT_EQ(activity(), Activity::moving);
-    EXPECT_TRUE(it.stop_trajectory(now));
+    it.stop_trajectory(now);
     now += 1s;
     EXPECT_EQ(activity(), Activity::still);
 }
@@ -281,7 +295,7 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_F(TheController, MovesAgainWhenACollisionIsCleared) {
     it.collide(now);
     now += 1s;
-    EXPECT_TRUE(it.clear_collision());
+    it.clear_collision();
     EXPECT_TRUE(move());
 }
 

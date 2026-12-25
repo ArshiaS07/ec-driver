@@ -75,6 +75,21 @@ std::string json(const auto& value) {
     return glz::write_json(value).value();
 }
 
+/// What the controller found. If it refused, an exception says why.
+template <class T>
+T or_refuse(const std::expected<T, std::string_view>& found) {
+    if (!found) {
+        throw std::runtime_error(std::string(found.error()));
+    }
+    return *found;
+}
+
+/// Its answer to a command.
+std::string confirmed(const Done& done) {
+    or_refuse(done);
+    return json(true);
+}
+
 struct Call {
     std::string_view method;
     bool changes;  ///< something, so the key has to be at remote
@@ -108,40 +123,52 @@ constexpr auto kCalls = std::to_array<Call>({
          return json(joints);
      }},
     {"check_trajectory", false,
-     [](Controller& c, P, Time) { return json(std::to_underlying(c.check_upload())); }},
+     [](Controller& c, P, Time t) {
+         return json(std::to_underlying(or_refuse(c.check_upload(t))));
+     }},
     {"set_servo_status", true,
      [](Controller& c, P p, Time t) {
-         return json(c.switch_servos(number(p, "status", 0, 1) == 1, t));
+         return confirmed(c.switch_servos(number(p, "status", 0, 1) == 1, t));
      }},
-    {"syncMotorStatus", true, [](Controller& c, P, Time t) { return json(c.synchronise(t)); }},
-    {"clearAlarm", true, [](Controller& c, P, Time t) { return json(c.clear_alarm(t)); }},
-    {"resetCollisionState", true, [](Controller& c, P, Time) { return json(c.clear_collision()); }},
+    {"syncMotorStatus", true, [](Controller& c, P, Time t) { return confirmed(c.synchronise(t)); }},
+    {"clearAlarm", true, [](Controller& c, P, Time t) { return confirmed(c.clear_alarm(t)); }},
+    {"resetCollisionState", true,
+     [](Controller& c, P, Time) {
+         c.clear_collision();
+         return json(true);
+     }},
     {"moveByJoint", true,
      [](Controller& c, P p, Time t) {
-         return json(
+         return confirmed(
              c.move_joints(joints(p, "targetPos"), kPercent * number(p, "speed", 0.01, 100), t));
      }},
-    {"stop", true, [](Controller& c, P, Time t) { return json(c.stop(t)); }},
+    {"stop", true,
+     [](Controller& c, P, Time t) {
+         c.stop(t);
+         return json(true);
+     }},
     {"start_push_pos", true,
      [](Controller& c, P p, Time t) {
          joints(p, "ref_joint_pos");
          joints(p, "ref_frame");
          number(p, "pos_type", 0, 0);  // poses are not simulated,
          number(p, "ret_flag", 1, 1);  // nor calls without an answer
-         return json(c.start_upload(static_cast<std::size_t>(number(p, "path_lenth", 3)), t));
+         return confirmed(c.start_upload(static_cast<std::size_t>(number(p, "path_lenth", 3)), t));
      }},
     {"push_pos", true,
      [](Controller& c, P p, Time) {
-         c.add_point({Seconds(number(p, "timestamp", 0)), joints(p, "pos")});
-         return json(true);
+         return confirmed(c.add_point({Seconds(number(p, "timestamp", 0)), joints(p, "pos")}));
      }},
-    {"stop_push_pos", true,
-     [](Controller& c, P, Time) { return json(c.check_upload() == Upload::good); }},
+    {"stop_push_pos", true, [](Controller& c, P, Time) { return confirmed(c.end_upload()); }},
     {"start_trajectory", true,
      [](Controller& c, P p, Time t) {
-         return json(c.start_trajectory(kPercent * number(p, "speed_percent", 0.1), t));
+         return confirmed(c.start_trajectory(kPercent * number(p, "speed_percent", 0.1), t));
      }},
-    {"stop_trajectory", true, [](Controller& c, P, Time t) { return json(c.stop_trajectory(t)); }},
+    {"stop_trajectory", true,
+     [](Controller& c, P, Time t) {
+         c.stop_trajectory(t);
+         return json(true);
+     }},
 });
 
 std::expected<std::string, Refusal> result(Controller& controller, const wire::Call& call,
@@ -151,11 +178,12 @@ std::expected<std::string, Refusal> result(Controller& controller, const wire::C
         return std::unexpected(Refusal{kNoSuchMethod, "Method not found."});
     }
     if (known->changes && controller.state(now).key != Key::remote) {
-        return std::unexpected(Refusal{kNotPossible, "only supported in remote mode"});
+        return std::unexpected(
+            Refusal{kNotPossible, "Can't operate, robot must be in remote mode."});
     }
     try {
         return known->answer(controller, call.params, now);
-    } catch (const std::exception& e) {  // a parameter is missing, or not as it has to be
+    } catch (const std::exception& e) {  // it does not do it, or a parameter is wrong
         return std::unexpected(Refusal{kNotPossible, e.what()});
     }
 }

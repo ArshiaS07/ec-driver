@@ -12,9 +12,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <string_view>
 #include <vector>
 
 namespace ec::sim {
+
+/// Nothing if the controller does what it is told, or else why not. These are the words of the real
+/// one where it was heard to refuse something, and made after them elsewhere.
+using Done = std::expected<void, std::string_view>;
 
 /// What the controller found when it looked at an uploaded path. The numbers are its own (2.2.9.4).
 enum class Upload : std::int8_t { good = 0, wrong_count = -1, wrong_times = -3 };
@@ -27,19 +33,20 @@ public:
     const Arm& arm() const { return arm_; }
     State state(Time now) const;
 
-    // What a program can tell it. The answer is false if it does not do it.
-    bool switch_servos(bool on, Time now);
-    bool synchronise(Time now);
-    bool clear_alarm(Time now);
-    bool clear_collision();
-    bool move_joints(const Joints& to, double speed, Time now);
-    bool stop(Time now);  ///< a joint move
-    bool start_upload(std::size_t points, Time now);
-    void add_point(const JointPoint& point);
-    Upload check_upload() const;
+    // What a program can tell it, or ask
+    Done switch_servos(bool on, Time now);
     bool brakes_open(Time now) const { return brakes_open_.at(now); }
-    bool start_trajectory(double rate, Time now);  ///< the arm has to be at its first point
-    bool stop_trajectory(Time now);
+    Done synchronise(Time now);
+    Done clear_alarm(Time now);
+    void clear_collision() { collision_ = false; }
+    Done move_joints(const Joints& to, double speed, Time now);
+    void stop(Time now);  ///< a joint move
+    Done start_upload(std::size_t points, Time now);
+    Done add_point(const JointPoint& point);
+    Done end_upload() const;  ///< says nothing about mistakes in it
+    std::expected<Upload, std::string_view> check_upload(Time now) const;
+    Done start_trajectory(double rate, Time now);  ///< the arm has to be at its first point
+    void stop_trajectory(Time now);
 
     // What people do, and what happens
     void turn_key(Key key, Time now);
@@ -73,9 +80,8 @@ private:
     static Joints upright();
 
     Activity activity(Time now) const;
-    bool faulty() const { return emergency_stop_ || collision_ || alarm_; }
     bool ready(Time now) const;
-    bool start(Drive drive, bool trajectory);
+    void start(Drive drive, bool trajectory);
 
     Arm arm_;
     Key key_ = Key::remote;
@@ -85,7 +91,7 @@ private:
 
     Drive drive_;  ///< the last one, perhaps long over
     bool on_trajectory_ = false;
-    std::size_t announced_ = 0;
+    std::size_t announced_ = 0;  ///< points of the last upload. 0 before the first one
     std::vector<JointPoint> points_;
 };
 
