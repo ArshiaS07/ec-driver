@@ -20,7 +20,7 @@ fields.
 
 | Field | What it turned out to be |
 |---|---|
-| `machinePos` | Where the controller wants the joints to be. `get_target_joint` (2.2.2.70) gives the same, and so does `get_joint_pos` (2.2.2.3). While the arm follows an uploaded path they are on it, to 0.0013° rms and 0.015° at most. At rest they stay the same |
+| `machinePos` | Where the controller wants the joints to be. `get_target_joint` (2.2.2.70) gives the same, and so does `get_joint_pos` (2.2.2.3). While the arm follows an uploaded path they are on it, to 0.0013° rms and 0.014° at most. At rest they stay the same |
 | `machineFlangePose` | The flange, seen from the base. The controller computes it from `machinePos` with the lengths in the [arm file](arm-file.md): in 1571 postures at rest both agree to less than 1e-11 mm |
 | `rx, ry, rz` of a pose | in rad, and R = Rz(rz) Ry(ry) Rx(rx) |
 | `jointSpeed` | Measured by the motors, in steps of 5 turns of the motor a minute: 0.26 °/s for J1 and J2, 0.31 for J3, 0.39 for the others. It has no sign. It follows the command by 21.2 ms in the older recordings and by 22.3 to 22.9 ms on 25 December, all joints alike |
@@ -89,7 +89,7 @@ How long the calls that do something take, from the moment they are sent:
 | `moveByJoint` | 258 ms, 252 to 268 | moves after 271 ms | 29 |
 | `start_trajectory` | 10 ms, and 0.055 ms for each point: 3.3 s for 60,001 points | moves with the answer | 19 |
 | `resume_trajectory` | 29 ms | moves after 75 ms | 1 |
-| `stop`, `stop_trajectory` | 1 to 12 ms | see below | |
+| `stop`, `stop_trajectory` | 1 to 12 ms; while `moveByJoint` runs, only after its answer, up to 255 ms | see below | 29 |
 
 ### What it refuses
 
@@ -127,7 +127,7 @@ it, `setSpeed` changes it.
 
 **A stop** (`stop` for a joint move, `stop_trajectory` for a path) works from any program. The arm goes on at full speed
 for about 35 ms, then the speed dies away. Altogether it goes as far as in 0.10 to 0.16 s at its speed: 8 to 10 mm from 51
-to 78 mm/s. It stands to 99 % after 0.22 s, and `robotState` says so after 0.32 s. A stop that comes before the arm has
+to 78 mm/s. 99 % of that way is done after 0.22 s, and `robotState` says 0 after 0.32 s. A stop that comes before the arm has
 begun is obeyed too (8 of 8).
 
 **When nobody is there any more:** the whole path is in the controller, so the arm follows it to the end when its program
