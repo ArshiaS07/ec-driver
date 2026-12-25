@@ -3,6 +3,7 @@
 #include <glaze/ext/eigen.hpp>
 #include <glaze/json.hpp>
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -117,6 +118,13 @@ Geometry to_geometry(const std::array<double, 8>& lengths) {
     // d2 goes to the side of the shoulder, d4 comes back at the elbow, and d6 goes on at the wrist.
     const auto [d1, d2, d3, d4, d5, d6, d7, d8] = lengths;
     return {.d1 = d1, .a2 = d3, .a3 = d5, .d4 = d2 - d4 + d6, .d5 = d7, .d6 = d8};
+}
+
+bool only_asks(std::string_view method) {
+    constexpr std::array<std::string_view, 7> kBegin{
+        "get",     "check",  "convertPose", "inverseKinematic", "positiveKinematic",
+        "poseMul", "poseInv"};
+    return std::ranges::any_of(kBegin, [&](auto begin) { return method.starts_with(begin); });
 }
 
 }  // namespace ec

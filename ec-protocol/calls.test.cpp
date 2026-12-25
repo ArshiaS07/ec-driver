@@ -89,6 +89,19 @@ TEST(TheLengths, MakeAnArm) {
     EXPECT_EQ(arm.d6, 89);
 }
 
+TEST(TheNameOfACall, TellsWhetherItOnlyAsks) {
+    for (const auto* asks : {"getDH", "get_estop_status", "checkJbiExist", "check_trajectory",
+                             "convertPoseFromCartToUser", "inverseKinematicAll",
+                             "positiveKinematic", "poseMul", "poseInv"}) {
+        EXPECT_TRUE(only_asks(asks)) << asks;
+    }
+    for (const auto* changes :
+         {"set_servo_status", "clearAlarm", "moveByJoint", "stop", "jog", "start_trajectory",
+          "calibrate_encoder_zero_position", "forget", ""}) {
+        EXPECT_FALSE(only_asks(changes)) << changes;
+    }
+}
+
 TEST(Calls, KnowTheirAnswer) {
     EXPECT_TRUE(confirm(calls::start_trajectory(), "true").has_value());
     EXPECT_FALSE(confirm(calls::start_trajectory(), "0").has_value());

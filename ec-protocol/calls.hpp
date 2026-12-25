@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <string_view>
 
 namespace ec::calls {
 
@@ -69,5 +70,9 @@ namespace ec {
 
 /// The arm that calls::length(0) to calls::length(7) belong to.
 Geometry to_geometry(const std::array<double, 8>& lengths);
+
+/// Whether a call of the manual changes nothing. Its name tells. Every other one changes something, or
+/// moves the arm.
+bool only_asks(std::string_view method);
 
 }  // namespace ec
