@@ -1,4 +1,5 @@
 #include <ec-protocol/calls.hpp>
+#include <ec-protocol/pose.hpp>
 
 #include <glaze/ext/eigen.hpp>
 #include <glaze/json.hpp>
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace ec::calls {
 namespace {
@@ -43,6 +45,14 @@ Result<std::string> as_it_is(const std::string& result) {
     return result;
 }
 
+Result<Eigen::Isometry3d> as_pose(const std::string& result) {
+    const auto numbers = as<std::vector<double>>(result);
+    if (!numbers || numbers->size() != PoseNumbers::SizeAtCompileTime) {
+        return std::unexpected(Error{Error::Kind::unexpected, "the result " + result});
+    }
+    return to_pose(PoseNumbers::Map(numbers->data()));
+}
+
 }  // namespace
 
 Command switch_servos(bool on) {
@@ -55,6 +65,14 @@ Command synchronise() {
 
 Command clear_alarm() {
     return {request("clearAlarm")};
+}
+
+Question<Eigen::Isometry3d> user_frame(int number) {
+    return {request("getUserFrame", "user_num", number, "unit_type", 1), as_pose};
+}
+
+Question<Eigen::Isometry3d> tool(int number) {
+    return {request("getTcpPos", "tool_num", number, "unit_type", 1), as_pose};
 }
 
 Question<double> length(int index) {

@@ -8,6 +8,8 @@
 #include <ec-arm/trajectory.hpp>
 #include <ec-protocol/call.hpp>
 
+#include <Eigen/Geometry>
+
 #include <array>
 #include <cstddef>
 #include <string>
@@ -23,6 +25,12 @@ Command synchronise();
 
 /// 2.2.1.4
 Command clear_alarm();
+
+/// 2.2.2.22: a user frame of the pendant, seen from the base. Its number is 0 to 7.
+Question<Eigen::Isometry3d> user_frame(int number);
+
+/// 2.2.2.25: a tool of the pendant, seen from the flange. Its number is 0 to 7.
+Question<Eigen::Isometry3d> tool(int number);
 
 /// 2.2.2.29: a length of this very arm. `index` 0 to 7 is d1 to d8 of the user manual's figure 12-13.
 Question<double> length(int index);

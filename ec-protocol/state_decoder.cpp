@@ -1,3 +1,4 @@
+#include <ec-protocol/pose.hpp>
 #include <ec-protocol/state_decoder.hpp>
 
 #include <algorithm>
@@ -84,14 +85,6 @@ Joints six(Frame frame, std::size_t place) {
     });
 }
 
-/// R = Rz(rz) Ry(ry) Rx(rx), see docs/controller.md.
-Eigen::Isometry3d to_pose(const Joints& numbers) {
-    using Eigen::AngleAxisd, Eigen::Vector3d;
-    return Eigen::Translation3d(kMillimetre * numbers.head<3>()) *
-           AngleAxisd(numbers[5], Vector3d::UnitZ()) * AngleAxisd(numbers[4], Vector3d::UnitY()) *
-           AngleAxisd(numbers[3], Vector3d::UnitX());
-}
-
 /// The controller has an own field for each of the two that need a person first.
 Activity to_activity(Frame frame) {
     const auto is_set = [&](std::size_t place) { return frame[place] != std::byte{0}; };
@@ -129,12 +122,6 @@ void put(std::span<std::byte, kFrameSize> frame, std::size_t place, const Joints
     for (const auto& [i, value] : std::views::enumerate(six)) {
         put(frame, place + static_cast<std::size_t>(i) * sizeof(double), value);
     }
-}
-
-/// As to_pose() reads it.
-Joints to_numbers(const Eigen::Isometry3d& pose) {
-    const Eigen::Vector3d zyx = pose.linear().canonicalEulerAngles(2, 1, 0);
-    return (Joints() << pose.translation() / kMillimetre, zyx[2], zyx[1], zyx[0]).finished();
 }
 
 /// A frame begins with its size and ends with the matching word.

@@ -1,6 +1,7 @@
 // Every call against the line that the SDK manual gives for it.
 
 #include <ec-protocol/calls.hpp>
+#include <ec-protocol/pose.hpp>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -31,6 +32,12 @@ TEST(Calls, AreTheLinesOfTheManual) {
               R"({"jsonrpc":"2.0","method":"set_servo_status","params":{"status":0},"id":1})");
     EXPECT_EQ(line(calls::synchronise()), R"({"jsonrpc":"2.0","method":"syncMotorStatus","id":1})");
     EXPECT_EQ(line(calls::clear_alarm()), R"({"jsonrpc":"2.0","method":"clearAlarm","id":1})");
+    EXPECT_EQ(
+        line(calls::user_frame(1).request),
+        R"({"jsonrpc":"2.0","method":"getUserFrame","params":{"user_num":1,"unit_type":1},"id":1})");
+    EXPECT_EQ(
+        line(calls::tool(2).request),
+        R"({"jsonrpc":"2.0","method":"getTcpPos","params":{"tool_num":2,"unit_type":1},"id":1})");
     EXPECT_EQ(line(calls::length(3).request),
               R"({"jsonrpc":"2.0","method":"getDH","params":{"index":3},"id":1})");
     EXPECT_EQ(line(calls::speed_override().request),
@@ -82,6 +89,17 @@ TEST(Calls, GiveMetres) {
     ASSERT_FALSE(wrong.has_value());
     EXPECT_EQ(wrong.error().kind, Error::Kind::unexpected);
     EXPECT_THAT(wrong.error().message, HasSubstr("true"));
+}
+
+TEST(Calls, GivePoses) {
+    const PoseNumbers numbers{10, 20, 30, 0.1, 0.2, 0.3};
+    for (const auto& question : {calls::tool(7), calls::user_frame(7)}) {
+        const auto pose = question.read("[10,20,30,0.1,0.2,0.3]");
+        ASSERT_TRUE(pose.has_value()) << pose.error().message;
+        EXPECT_TRUE(pose->isApprox(to_pose(numbers), 1e-12));
+        EXPECT_FALSE(question.read("[10,20,30]").has_value());
+        EXPECT_FALSE(question.read("false").has_value());
+    }
 }
 
 TEST(Calls, ReadTheOtherAnswers) {
