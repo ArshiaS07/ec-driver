@@ -27,8 +27,9 @@ Command clear_alarm();
 /// 2.2.2.29: a length of this very arm. `index` 0 to 7 is d1 to d8 of the user manual's figure 12-13.
 Question<double> length(int index);
 
-/// 2.2.2.34: where the slider for the speed stands, as a part of the whole.
-Question<double> slider();
+/// 2.2.2.34: how fast the arm moves when a program drives it, as a part of the whole. The slider on
+/// the pendant sets it at play and remote. The one at teach is another.
+Question<double> speed_override();
 
 /// 2.2.2.35
 Command clear_collision();

@@ -24,7 +24,7 @@ TEST_F(EcInfo, TellsAboutTheControllerAndItsArm) {
     ASSERT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_THAT(program.output(),
                 AllOf(HasSubstr(R"("simulated")"), HasSubstr("d1 96.000, a2 418.000, a3 398.000"),
-                      HasSubstr("100 % of the speed"), HasSubstr("the servos are off")));
+                      HasSubstr("100 % at play and remote"), HasSubstr("the servos are off")));
 
     const auto saved = parse_arm(text(arm));
     ASSERT_TRUE(saved.has_value()) << saved.error();

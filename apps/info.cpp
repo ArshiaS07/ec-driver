@@ -39,7 +39,8 @@ void ask(const Options& options) {
     std::println("lengths      d1 {:.3f}, a2 {:.3f}, a3 {:.3f}, d4 {:.3f}, d5 {:.3f}, d6 {:.3f} mm",
                  arm.d1 / kMillimetre, arm.a2 / kMillimetre, arm.a3 / kMillimetre,
                  arm.d4 / kMillimetre, arm.d5 / kMillimetre, arm.d6 / kMillimetre);
-    std::println("slider       {:g} % of the speed", 100 * or_throw(robot.ask(calls::slider())));
+    std::println("speed        {:g} % at play and remote",
+                 100 * or_throw(robot.ask(calls::speed_override())));
     std::println("last alarms  {}", or_throw(robot.ask(calls::last_alarms())));
     for (const Obstacle obstacle : obstacles(or_throw(robot.monitor().latest()))) {
         std::println("in the way   {}", describe(obstacle));

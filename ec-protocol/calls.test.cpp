@@ -33,7 +33,8 @@ TEST(Calls, AreTheLinesOfTheManual) {
     EXPECT_EQ(line(calls::clear_alarm()), R"({"jsonrpc":"2.0","method":"clearAlarm","id":1})");
     EXPECT_EQ(line(calls::length(3).request),
               R"({"jsonrpc":"2.0","method":"getDH","params":{"index":3},"id":1})");
-    EXPECT_EQ(line(calls::slider().request), R"({"jsonrpc":"2.0","method":"getSpeed","id":1})");
+    EXPECT_EQ(line(calls::speed_override().request),
+              R"({"jsonrpc":"2.0","method":"getSpeed","id":1})");
     EXPECT_EQ(line(calls::last_alarms().request),
               R"({"jsonrpc":"2.0","method":"getAlarmNum","id":1})");
     EXPECT_EQ(line(calls::version().request),
@@ -84,7 +85,7 @@ TEST(Calls, GiveMetres) {
 }
 
 TEST(Calls, ReadTheOtherAnswers) {
-    EXPECT_DOUBLE_EQ(calls::slider().read("50").value(), 0.5);
+    EXPECT_DOUBLE_EQ(calls::speed_override().read("50").value(), 0.5);
     EXPECT_EQ(calls::version().read(R"("V3.15.3")").value(), R"("V3.15.3")");
     EXPECT_EQ(calls::last_alarms().read("[1,2]").value(), "[1,2]");
 }

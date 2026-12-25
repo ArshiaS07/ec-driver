@@ -63,7 +63,7 @@ Question<double> length(int index) {
             }};
 }
 
-Question<double> slider() {
+Question<double> speed_override() {
     return {request("getSpeed"), [](const std::string& result) {
                 return as<double>(result).transform([](double part) { return part * kPercent; });
             }};
