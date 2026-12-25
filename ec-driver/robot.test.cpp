@@ -180,7 +180,7 @@ TEST_F(AnArm, IsWithoutPowerAfterwards) {
 }
 
 TEST_F(AnArm, IsPoweredByTheProgramThatFindsItSo) {
-    let([](Controller& it, Time now) { it.switch_servos(true, now); });
+    let([](Controller& it, Time now) { EXPECT_TRUE(it.switch_servos(true, now)); });
     std::this_thread::sleep_for(150ms);
     powered();
     EXPECT_FALSE(state().servos_on) << "they go off with the program, as always";
@@ -281,7 +281,7 @@ TEST_F(AnArm, IsNotPoweredAfterAStopRequest) {
 TEST_F(AnArm, GetsAStopRequestWhileItsServosGoOn) {
     std::stop_source stop;
     change = [&](const std::string&, const Reply&) {  // they never do
-        let([](Controller& it, Time now) { it.switch_servos(false, now); });
+        let([](Controller& it, Time now) { EXPECT_TRUE(it.switch_servos(false, now)); });
         stop.request_stop();
     };
     const auto begin = Clock::now();
@@ -508,7 +508,9 @@ TEST_F(AnArm, IsStoppedAgainIfItBeginsAfterAll) {
             asking = std::jthread([&] { stop.request_stop(); });
         }
         if (call == "stop" && ++stops <= 2) {
-            let([](Controller& it, Time now) { it.move_joints(kFar, 0.1, now + 50ms); });
+            let([](Controller& it, Time now) {
+                EXPECT_TRUE(it.move_joints(kFar, 0.1, now + 50ms));
+            });
         }
     };
     PoweredRobot arm = powered();
@@ -615,7 +617,8 @@ INSTANTIATE_TEST_SUITE_P(
                Error::Kind::stopped, "not by this program: the key is not at remote"},
         Mishap{"AnotherStop", with([](Controller& it, Time now) { it.stop_trajectory(now); }),
                Error::Kind::stopped, "stopped before the end, and not by this program"},
-        Mishap{"ServosOff", with([](Controller& it, Time now) { it.switch_servos(false, now); }),
+        Mishap{"ServosOff",
+               with([](Controller& it, Time now) { EXPECT_TRUE(it.switch_servos(false, now)); }),
                Error::Kind::stopped, "the servos are off"}),
     [](const auto& mishap) { return mishap.param.name; });
 

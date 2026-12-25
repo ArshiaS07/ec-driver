@@ -8,6 +8,7 @@
 #include <chrono>
 #include <functional>
 #include <ostream>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,7 @@ double farthest(const Joints& a, const Joints& b) {
 /// A controller and its time. The servos are on.
 struct TheController : testing::Test {
     TheController() {
-        it.switch_servos(true, now);
+        EXPECT_TRUE(it.switch_servos(true, now));
         now += 1s;
     }
 
@@ -36,9 +37,9 @@ struct TheController : testing::Test {
     Joints joints() const { return state().commanded; }
 
     void upload(const std::vector<JointPoint>& points) {
-        it.start_upload(points.size(), now);
+        EXPECT_TRUE(it.start_upload(points.size(), now));
         for (const JointPoint& point : points) {
-            it.add_point(point);
+            EXPECT_TRUE(it.add_point(point));
         }
     }
 
@@ -77,8 +78,8 @@ TEST(ANewController, NeedsAMomentToSwitchTheServos) {
     EXPECT_TRUE(it.state(now + 1s).servos_on);
     EXPECT_FALSE(it.state(now + 2s).servos_on);
 
-    it.switch_servos(true, now + 3s);
-    it.switch_servos(false, now + 3s);
+    EXPECT_TRUE(it.switch_servos(true, now + 3s));
+    EXPECT_TRUE(it.switch_servos(false, now + 3s));
     EXPECT_FALSE(it.state(now + 3s).servos_on) << "they have not been on in between";
 }
 
@@ -103,7 +104,7 @@ TEST_F(TheController, MovesTheJoints) {
 }
 
 TEST_F(TheController, GoesOnWhenItIsToldWhatIsSoAlready) {
-    move();
+    EXPECT_TRUE(move());
     now += 500ms;
     EXPECT_TRUE(it.switch_servos(true, now));
     EXPECT_TRUE(it.synchronise(now));
@@ -160,11 +161,10 @@ TEST_F(TheController, FollowsAnUploadedPath) {
 }
 
 TEST_F(TheController, NeedsLongerToBeginALongPath) {
-    std::vector<JointPoint> points;
-    for (int i = 0; i < 2001; ++i) {
-        points.push_back({i * 20ms, kHome - Joints::Constant(1e-4 * i)});
-    }
-    upload(points);
+    upload(std::views::iota(0, 2001) | std::views::transform([](int i) {
+               return JointPoint{i * 20ms, kHome - Joints::Constant(1e-4 * i)};
+           }) |
+           std::ranges::to<std::vector>());
     EXPECT_TRUE(it.start_trajectory(1, now));
     now += 100ms;
     EXPECT_EQ(joints(), kHome);
@@ -184,7 +184,7 @@ TEST_F(TheController, StartsAPathOnlyFromItsFirstPointAndWithItsServosOn) {
     now += 1s;
 
     upload(kPath);
-    it.switch_servos(false, now);
+    EXPECT_TRUE(it.switch_servos(false, now));
     now += 1s;
     EXPECT_FALSE(it.start_trajectory(1, now));
     EXPECT_FALSE(it.check_upload(now));
@@ -213,7 +213,7 @@ TEST_F(TheController, FindsMistakesInAnUpload) {
 }
 
 TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
-    move();
+    EXPECT_TRUE(move());
     now += 500ms;
     it.stop_trajectory(now);
     now += 1s;
@@ -236,7 +236,7 @@ TEST_F(TheController, StopsEachKindOfMotionByItsOwnCall) {
 }
 
 TEST_F(TheController, NeverBeginsIfTheStopComesFirst) {
-    move();
+    EXPECT_TRUE(move());
     now += 260ms;
     EXPECT_EQ(activity(), Activity::still) << "so long it takes to begin";
     it.stop(now);
@@ -263,7 +263,7 @@ TEST_F(TheController, GoesOnForAMomentWithoutItsKey) {
 TEST_F(TheController, PausesAndGoesOn) {
     it.pause(now);
     EXPECT_EQ(activity(), Activity::still) << "there is nothing to pause";
-    move();
+    EXPECT_TRUE(move());
     now += 500ms;
     it.pause(now);
     EXPECT_EQ(activity(), Activity::paused) << "it stands at once";
@@ -280,10 +280,10 @@ TEST_F(TheController, PausesAndGoesOn) {
 }
 
 TEST_F(TheController, ForgetsAPauseWithoutItsServos) {
-    move();
+    EXPECT_TRUE(move());
     now += 500ms;
     it.pause(now);
-    it.switch_servos(false, now);
+    EXPECT_TRUE(it.switch_servos(false, now));
     now += 1s;
     EXPECT_EQ(activity(), Activity::still);
 }
@@ -300,7 +300,7 @@ struct Fault {
 class AFault : public TheController, public testing::WithParamInterface<Fault> {};
 
 TEST_P(AFault, EndsTheMotion) {
-    move();
+    EXPECT_TRUE(move());
     now += 500ms;
     GetParam().happens(it, now);
     now += 1s;
@@ -315,18 +315,18 @@ TEST_P(AFault, EndsTheMotion) {
 
 INSTANTIATE_TEST_SUITE_P(
     All, AFault,
-    testing::Values(Fault{"Key", [](Controller& it, Time when) { it.turn_key(Key::teach, when); },
-                          Activity::still, false},
-                    Fault{"Servos",
-                          [](Controller& it, Time when) { it.switch_servos(false, when); },
-                          Activity::still, false},
-                    Fault{"Collision", [](Controller& it, Time when) { it.collide(when); },
-                          Activity::collision, true},
-                    Fault{"Alarm", [](Controller& it, Time when) { it.raise_alarm(when); },
-                          Activity::alarm, false},
-                    Fault{"EmergencyStop",
-                          [](Controller& it, Time when) { it.press_emergency_stop(when); },
-                          Activity::emergency_stop, false}),
+    testing::Values(
+        Fault{"Key", [](Controller& it, Time when) { it.turn_key(Key::teach, when); },
+              Activity::still, false},
+        Fault{"Servos",
+              [](Controller& it, Time when) { EXPECT_TRUE(it.switch_servos(false, when)); },
+              Activity::still, false},
+        Fault{"Collision", [](Controller& it, Time when) { it.collide(when); }, Activity::collision,
+              true},
+        Fault{"Alarm", [](Controller& it, Time when) { it.raise_alarm(when); }, Activity::alarm,
+              false},
+        Fault{"EmergencyStop", [](Controller& it, Time when) { it.press_emergency_stop(when); },
+              Activity::emergency_stop, false}),
     [](const auto& fault) { return fault.param.name; });
 
 TEST_F(TheController, MovesAgainWhenACollisionIsCleared) {

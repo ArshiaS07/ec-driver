@@ -28,7 +28,7 @@ const Joints kNear = kDegree * Joints{5, -90, 2, -90, 90, -5};
 /// A controller with its servos on.
 struct Asked : testing::Test {
     Asked() {
-        it.switch_servos(true, now);
+        EXPECT_TRUE(it.switch_servos(true, now));
         now += 1s;
     }
 
@@ -141,7 +141,7 @@ TEST_F(Asked, WantsItsParametersAsInTheManual) {
 TEST_F(Asked, TellsHowItIsDoing) {
     EXPECT_EQ(to({"getServoStatus"}), "true");
     EXPECT_EQ(to({"getMotorStatus"}), "true");
-    it.switch_servos(false, now);
+    EXPECT_TRUE(it.switch_servos(false, now));
     now += 1s;
     EXPECT_EQ(to({"getServoStatus"}), "false");
     EXPECT_EQ(to({"getMotorStatus"}), "true");
