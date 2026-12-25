@@ -33,8 +33,11 @@ fields.
   and the flange follows from them.
 - **From one state to the next** it takes 8 to 27 ms, and 8.4 ms on average. Longer holes are rare: 98 ms once in the
   recordings, and 0.22 s twice in a day with the arm at rest, once with 12 states lost.
-- **The first program to connect** gets a state 0.7 ms after the earliest possible moment, and 7 ms at most. Those that
-  connect later get it up to 11 ms late. Eight programs at once lost nothing.
+- **How late a state comes** depends on who else listens. A program alone gets half of the states 0.8 ms after the
+  earliest possible moment, and 999 of 1000 within 5 ms. Beside another program some states wait about 9 ms more. For
+  the one that connected first it was none in a test of 6 s, and every fourth one in a recording of an hour. For the
+  others it was about half, and 1 in 100 came 18 ms late. The `timestamp` in a state tells when it was sent all the
+  same. Eight programs at once lost nothing.
 - **When a listener takes nothing** for more than about 0.1 s, the controller cuts a state apart and drops the ones after
   it. The others notice nothing. `ec::StateDecoder` goes on with the next whole state.
 
