@@ -107,6 +107,14 @@ TEST_F(EcPlay, MovesAToolInTheWorkFrame) {
     EXPECT_TRUE(state().flange.isApprox(start, 1e-5)) << state().flange.matrix();
 }
 
+TEST_F(EcPlay, KnowsHowLongThePathTakesWhenThePendantSlowsItDown) {
+    simulator.with([](sim::Controller& it, sim::Time) { it.set_speed(0.5); });
+    write_path(1);
+    Running program = play();
+    ASSERT_EQ(program.exit_code(), 0) << program.errors();
+    EXPECT_THAT(program.output(), HasSubstr("on the path, which takes 2.0 s"));
+}
+
 TEST_F(EcPlay, WantsTheFileOfThisArm) {
     write_path(2);
     Arm another = ec66();

@@ -2,6 +2,7 @@
 
 #include "program.hpp"
 
+#include <ec-protocol/calls.hpp>
 #include <ec-protocol/obstacle.hpp>
 
 #include <chrono>
@@ -19,9 +20,9 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-std::string name_of(const Motion& motion) {
+std::string name_of(const Motion& motion, double speed) {
     if (const auto* path = std::get_if<Trajectory>(&motion)) {
-        return std::format("on the path, which takes {:.1f} s", path->duration().count());
+        return std::format("on the path, which takes {:.1f} s", path->duration().count() / speed);
     }
     return "on the joint move";
 }
@@ -52,7 +53,8 @@ std::jthread lookout(const Monitor& monitor) {
 }
 
 /// The servos are off when it returns, unless the state says something else.
-Result<void> move(Robot& robot, const std::vector<Motion>& motions, const std::stop_token& stop) {
+Result<void> move(Robot& robot, const std::vector<Motion>& motions, double speed,
+                  const std::stop_token& stop) {
     auto arm = robot.power_up(stop);
     if (!arm) {
         return std::unexpected(arm.error());
@@ -63,7 +65,7 @@ Result<void> move(Robot& robot, const std::vector<Motion>& motions, const std::s
         if (!run) {
             return std::unexpected(run.error());
         }
-        std::println("{}", name_of(motion));
+        std::println("{}", name_of(motion, speed));
         const auto begin = Clock::now();
         if (const auto arrived = run->wait(stop); !arrived) {
             return arrived;
@@ -85,13 +87,19 @@ void drive(Robot& robot, const std::vector<Motion>& motions, bool yes) {
             std::println("{}, so that is put right first", describe(obstacle));
         }
     }
+    const double speed = or_throw(robot.ask(calls::speed_override()));
+    if (speed < 1) {
+        std::println(
+            "The speed on the pendant is at {:g} %, so the arm takes {:.1f} times as long.",
+            100 * speed, 1 / speed);
+    }
     if (!yes && !agreed("Move the arm, with a hand at the emergency stop?")) {
         throw std::runtime_error("nothing was sent");
     }
 
     const StopSignals signals;
     const std::jthread watch = lookout(robot.monitor());
-    const auto moved = move(robot, motions, signals.token());
+    const auto moved = move(robot, motions, speed, signals.token());
     const auto after = robot.monitor().latest();
     std::println("{}", !after             ? "nobody can see whether the servos are off"
                        : after->servos_on ? "the servos are STILL ON"

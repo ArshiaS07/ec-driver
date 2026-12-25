@@ -53,7 +53,16 @@ TEST_F(EcMove, TurnsOneJoint) {
     EXPECT_THAT(program.output(), AllOf(HasSubstr("J6    -6.00° to   -8.50°"),
                                         HasSubstr("at 10 % of"), HasSubstr("servos on\n"),
                                         HasSubstr("arrived after"), HasSubstr("servos off\n")));
+    EXPECT_THAT(program.output(), Not(HasSubstr("on the pendant")));
     EXPECT_THAT(changes(), ElementsAre("set_servo_status", "moveByJoint", "set_servo_status"));
+}
+
+TEST_F(EcMove, SaysThatThePendantSlowsTheArmDown) {
+    simulator.with([](sim::Controller& it, sim::Time) { it.set_speed(0.4); });
+    Running program = move({"--joint", "6", "--by", "1", "--yes"});
+    ASSERT_EQ(program.exit_code(), 0) << program.errors();
+    EXPECT_THAT(program.output(),
+                HasSubstr("on the pendant is at 40 %, so the arm takes 2.5 times"));
 }
 
 TEST_F(EcMove, TurnsAllJoints) {
