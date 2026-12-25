@@ -12,8 +12,6 @@ namespace {
 
 using Reason = PlanError::Reason;
 
-constexpr double kDegree = std::numbers::pi / 180;  // rad
-
 // Joints that move evenly move the flange on an arc. On an arm of 0.8 m, a step of 3 mm keeps it
 // within 0.002 mm of the straight line (chord^2 / 8 r).
 constexpr double kStep = 0.003;        // m

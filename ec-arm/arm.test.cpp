@@ -23,8 +23,6 @@ namespace {
 using std::numbers::pi;
 using Six = Eigen::Vector<double, 6>;
 
-constexpr double kDegree = pi / 180;
-
 /// Those of one real arm, fitted to what its controller says about itself.
 constexpr Geometry kArm{0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343};
 

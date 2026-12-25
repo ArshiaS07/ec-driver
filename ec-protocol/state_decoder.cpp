@@ -4,14 +4,10 @@
 #include <array>
 #include <bit>
 #include <iterator>
-#include <numbers>
 #include <string_view>
 
 namespace ec {
 namespace {
-
-constexpr double kDegree = std::numbers::pi / 180;  // rad
-constexpr double kMillimetre = 1e-3;                // m
 
 constexpr std::size_t kFrameSize = 1024;
 using Frame = std::span<const std::byte, kFrameSize>;

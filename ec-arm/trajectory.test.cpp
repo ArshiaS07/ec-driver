@@ -25,8 +25,6 @@ namespace {
 
 using std::numbers::pi;
 
-constexpr double kDegree = pi / 180;
-
 /// One real arm. The speeds and the ends of the joints are those of the data sheet.
 const Joints kSpeed = kDegree * Joints{150, 150, 190, 260, 260, 260};
 const Arm kArm{.geometry = {0.095431, 0.418604, 0.399137, 0.122387, 0.097806, 0.088343},

@@ -18,8 +18,6 @@ using testing::SizeIs;
 
 namespace {
 
-constexpr double kDegree = std::numbers::pi / 180;  // rad
-
 const Joints kHome = kDegree * Joints{174, -95, 91, -86, 90, -6};
 
 /// 10 mm down in one second.

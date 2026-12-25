@@ -3,9 +3,14 @@
 
 #include <Eigen/Geometry>
 
+#include <numbers>
 #include <vector>
 
 namespace ec {
+
+// The units of the controller and of people. Everything else here is in metres, radians and seconds.
+inline constexpr double kDegree = std::numbers::pi / 180;  ///< rad
+inline constexpr double kMillimetre = 1e-3;                ///< m
 
 using Joints = Eigen::Vector<double, 6>;  ///< rad, J1 first
 

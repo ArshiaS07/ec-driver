@@ -11,7 +11,6 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
-#include <numbers>
 #include <ranges>
 #include <span>
 #include <string>
@@ -26,8 +25,6 @@ using testing::SizeIs;
 using Bytes = std::vector<std::byte>;
 
 namespace {
-
-constexpr double kDegree = std::numbers::pi / 180;
 
 Bytes read(const char* path) {
     std::ifstream file(path, std::ios::binary);

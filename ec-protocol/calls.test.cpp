@@ -5,15 +5,12 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include <numbers>
 #include <string>
 
 using namespace ec;
 using testing::HasSubstr;
 
 namespace {
-
-constexpr double kDegree = std::numbers::pi / 180;  // rad
 
 std::string line(const Request& request) {
     std::string text = to_line(request, 1);

@@ -3,16 +3,12 @@
 #include <glaze/ext/eigen.hpp>
 #include <glaze/json.hpp>
 
-#include <numbers>
 #include <string>
 #include <utility>
 
 namespace ec::calls {
 namespace {
 
-// The controller's units
-constexpr double kDegree = std::numbers::pi / 180;  // rad
-constexpr double kMillimetre = 1e-3;                // m
 constexpr double kPercent = 1e-2;
 
 /// The parameters are their names and values in turn, as in the manual.
