@@ -3,6 +3,7 @@
 
 #include <ec-protocol/state.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -29,5 +30,9 @@ private:
     std::vector<std::byte> pending_;  // less than a frame
     StreamReport report_;
 };
+
+/// The other way round, for a simulated controller. What State does not have is 0 in the frame, and
+/// all four poses are that of the flange, as without a tool and a frame of the user's own.
+std::array<std::byte, 1024> to_frame(const State& state);
 
 }  // namespace ec

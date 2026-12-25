@@ -5,6 +5,7 @@
 
 #include <Eigen/Geometry>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -174,6 +175,69 @@ TEST(StateDecoder, GivesNothingForAFrameThatIsNotWhole) {
         EXPECT_EQ(decoder.report().skipped_bytes, 1024);
     }
     EXPECT_THAT(StateDecoder().decode(kQuick.first(1023)), IsEmpty());
+}
+
+TEST(ToFrame, IsTheOtherWayRound) {
+    for (const auto& frame : {kQuick, kTilted, kOff}) {
+        const State state = decoded(frame);
+        const State again = decoded(to_frame(state));
+
+        EXPECT_EQ(again.time, state.time);
+        EXPECT_TRUE(again.commanded.isApprox(state.commanded, 1e-15));
+        EXPECT_TRUE(again.flange.isApprox(state.flange, 1e-14));
+        EXPECT_TRUE(again.speed.isApprox(state.speed, 1e-15));
+        EXPECT_EQ(again.activity, state.activity);
+        EXPECT_EQ(again.key, state.key);
+        EXPECT_EQ(again.servos_on, state.servos_on);
+        EXPECT_EQ(again.synchronised, state.synchronised);
+    }
+}
+
+TEST(ToFrame, KnowsEveryActivityAndEveryKey) {
+    using enum Activity;
+    State state = decoded(kOff);
+    for (const Activity activity : {still, paused, emergency_stop, moving, alarm, collision}) {
+        state.activity = activity;
+        EXPECT_EQ(decoded(to_frame(state)).activity, activity);
+    }
+    for (const Key key : {Key::teach, Key::play, Key::remote}) {
+        state.key = key;
+        EXPECT_EQ(decoded(to_frame(state)).key, key);
+    }
+}
+
+TEST(ToFrame, HasTheBytesOfTheRealOnes) {
+    // Of the fields that State has. On its way to SI units and back a number may change its last
+    // digit, so the last byte of a double does not count.
+    const auto frame = to_frame(decoded(kQuick));
+    for (const auto place :
+         {13UZ, 21UZ, 29UZ, 37UZ, 45UZ, 53UZ, 366UZ, 374UZ, 382UZ, 390UZ, 398UZ, 406UZ}) {
+        EXPECT_TRUE(
+            std::ranges::equal(std::span(frame).subspan(place, 7), kQuick.subspan(place, 7)))
+            << "at " << place;
+    }
+    for (const auto place : {0UZ, 4UZ, 8UZ, 237UZ, 241UZ, 245UZ, 281UZ, 1020UZ}) {
+        EXPECT_TRUE(
+            std::ranges::equal(std::span(frame).subspan(place, 4), kQuick.subspan(place, 4)))
+            << "at " << place;
+    }
+}
+
+TEST(ToFrame, HasTheFlangeInAllFourPoses) {
+    const auto frame = to_frame(decoded(kQuick));
+    const auto pose = [&](std::size_t place) { return std::span(frame).subspan(place, 48); };
+    for (const auto place : {77UZ, 125UZ, 414UZ}) {
+        EXPECT_TRUE(std::ranges::equal(pose(place), pose(366))) << "at " << place;
+    }
+}
+
+TEST(ToFrame, CallsACollisionAndTheEmergencyStopAnAlarmToo) {
+    State state = decoded(kOff);
+    for (const Activity activity :
+         {Activity::alarm, Activity::collision, Activity::emergency_stop}) {
+        state.activity = activity;
+        EXPECT_EQ(to_frame(state).at(237 + 3), std::byte{4});  // the last byte of robotState
+    }
 }
 
 }  // namespace

@@ -4,6 +4,7 @@
 #include <array>
 #include <bit>
 #include <iterator>
+#include <ranges>
 #include <string_view>
 
 namespace ec {
@@ -118,6 +119,24 @@ State to_state(Frame frame) {
     };
 }
 
+template <class T>
+void put(std::span<std::byte, kFrameSize> frame, std::size_t place, T value) {
+    const auto bytes = std::bit_cast<std::array<std::byte, sizeof(T)>>(value);
+    std::ranges::reverse_copy(bytes, frame.subspan(place).begin());
+}
+
+void put(std::span<std::byte, kFrameSize> frame, std::size_t place, const Joints& six) {
+    for (const auto& [i, value] : std::views::enumerate(six)) {
+        put(frame, place + static_cast<std::size_t>(i) * sizeof(double), value);
+    }
+}
+
+/// As to_pose() reads it.
+Joints to_numbers(const Eigen::Isometry3d& pose) {
+    const Eigen::Vector3d zyx = pose.linear().canonicalEulerAngles(2, 1, 0);
+    return (Joints() << pose.translation() / kMillimetre, zyx.reverse()).finished();
+}
+
 /// A frame begins with its size and ends with the matching word.
 bool is_frame(Frame bytes) {
     return number<std::uint32_t>(bytes, place_of("Message Size")) == kFrameSize &&
@@ -145,6 +164,32 @@ std::vector<State> StateDecoder::decode(std::span<const std::byte> bytes) {
     pending_.erase(pending_.begin(), pending_.end() - std::ssize(rest));
     report_.states += states.size();
     return states;
+}
+
+std::array<std::byte, kFrameSize> to_frame(const State& state) {
+    std::array<std::byte, kFrameSize> frame{};
+    const auto set = [&](std::size_t place, const auto& value) { put(frame, place, value); };
+    set(place_of("Message Size"), static_cast<std::uint32_t>(kFrameSize));
+    set(place_of("timestamp"), std::int64_t{state.time.time_since_epoch().count()});
+    set(place_of("machinePos"), Joints(state.commanded / kDegree));
+    for (const std::size_t place :
+         {place_of("machinePose"), place_of("machineUserPose"), place_of("machineFlangePose"),
+          place_of("machineUserFlangePose")}) {
+        set(place, to_numbers(state.flange));
+    }
+    // A collision and the emergency stop have fields of their own, and show as an alarm in this one.
+    const bool own_field =
+        state.activity == Activity::collision || state.activity == Activity::emergency_stop;
+    set(place_of("robotState"),
+        static_cast<std::int32_t>(own_field ? Activity::alarm : state.activity));
+    set(place_of("collision"), std::uint8_t{state.activity == Activity::collision});
+    set(place_of("emergencyStopState"), std::uint8_t{state.activity == Activity::emergency_stop});
+    set(place_of("servoReady"), std::int32_t{state.servos_on});
+    set(place_of("can_motor_run"), std::int32_t{state.synchronised});
+    set(place_of("robotMode"), static_cast<std::int32_t>(state.key));
+    set(place_of("jointSpeed"), Joints(state.speed / kDegree));
+    set(place_of("matchingWord"), kMatchingWord);
+    return frame;
 }
 
 }  // namespace ec
