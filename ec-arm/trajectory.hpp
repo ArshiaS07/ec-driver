@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -58,6 +59,9 @@ struct PlanError {
     Seconds at{};           ///< where on the path
     std::size_t joint = 0;  ///< which one, for the last three reasons; 0 is J1
 };
+
+/// In words for a person, such as "at 8.42 s J2 would have to turn faster than it can".
+std::string describe(const PlanError& error);
 
 /// The joints every 20 ms, from rest to rest, within the limits of the arm. Only plan() makes one, so
 /// whoever holds a trajectory holds a checked one.

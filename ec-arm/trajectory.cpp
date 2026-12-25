@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <functional>
 #include <numbers>
 #include <optional>
@@ -176,6 +177,28 @@ std::expected<std::vector<JointPoint>, PlanError> checked(const Limits& limits,
 }
 
 }  // namespace
+
+std::string describe(const PlanError& error) {
+    const std::string when = std::format("at {:.2f} s ", error.at.count());
+    const std::string joint = std::format("J{} ", error.joint + 1);
+    switch (error.reason) {
+    case Reason::too_short:
+        return "there have to be two waypoints at least";
+    case Reason::out_of_order:
+        return when + "the times stop to increase, or they do not begin at 0";
+    case Reason::out_of_reach:
+        return when + "it is out of reach";
+    case Reason::other_posture:
+        return when + "the arm would have to fold over into another posture";
+    case Reason::joint_limit:
+        return when + joint + "would go beyond its end";
+    case Reason::too_fast:
+        return when + joint + "would have to turn faster than it can";
+    case Reason::too_sudden:
+        return when + joint + "would have to change its speed too suddenly";
+    }
+    std::unreachable();
+}
 
 std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
                                           const Joints& near) {

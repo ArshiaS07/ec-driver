@@ -315,4 +315,18 @@ TEST(Plan, RefusesToStartOrToStopTooSuddenly) {
     EXPECT_EQ(stop.at, 3s);
 }
 
+TEST(APlanError, IsPutInWords) {
+    using enum Reason;
+    EXPECT_EQ(describe({too_short}), "there have to be two waypoints at least");
+    EXPECT_EQ(describe({out_of_order, 3s}),
+              "at 3.00 s the times stop to increase, or they do not begin at 0");
+    EXPECT_EQ(describe({out_of_reach, 82.957s}), "at 82.96 s it is out of reach");
+    EXPECT_EQ(describe({other_posture, 1s}),
+              "at 1.00 s the arm would have to fold over into another posture");
+    EXPECT_EQ(describe({joint_limit, 1s, 2}), "at 1.00 s J3 would go beyond its end");
+    EXPECT_EQ(describe({too_fast, 1s, 5}), "at 1.00 s J6 would have to turn faster than it can");
+    EXPECT_EQ(describe({too_sudden, 8.42s, 1}),
+              "at 8.42 s J2 would have to change its speed too suddenly");
+}
+
 }  // namespace
