@@ -9,7 +9,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(EC_WARNINGS_AS_ERRORS "Treat warnings in ec-driver's own targets as errors" ${PROJECT_IS_TOP_LEVEL})
-option(EC_BUILD_APPS "Build the programs (needs Asio and pl-record)" ${PROJECT_IS_TOP_LEVEL})
+option(EC_BUILD_APPS "Build what uses the network: the driver, the simulator and the programs (needs Asio and pl-record)"
+       ${PROJECT_IS_TOP_LEVEL})
 option(EC_BUILD_TESTS "Build the tests (needs GoogleTest)" ${PROJECT_IS_TOP_LEVEL})
 set(EC_SANITIZERS "" CACHE STRING "Sanitizers for ec-driver's own targets, e.g. address,undefined")
 
@@ -51,6 +52,7 @@ endfunction()
 add_subdirectory(ec-arm)
 add_subdirectory(ec-protocol)
 if(EC_BUILD_APPS)
+    add_subdirectory(ec-sim)
     add_subdirectory(external/pl-record EXCLUDE_FROM_ALL SYSTEM)
     add_subdirectory(apps)
 endif()
