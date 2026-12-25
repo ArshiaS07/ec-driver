@@ -3,11 +3,11 @@
 find_package(asio CONFIG REQUIRED)
 find_package(CLI11 CONFIG REQUIRED)
 
-add_library(ec_apps STATIC program.cpp)
+add_library(ec_apps STATIC drive.cpp program.cpp)
 target_compile_definitions(ec_apps PRIVATE EC_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ec_apps PUBLIC ec::driver asio::asio CLI11::CLI11 PRIVATE ec_options)
 
-set(programs call info monitor record sim)
+set(programs call info monitor move record sim)
 foreach(name IN LISTS programs)
     add_executable(ec-${name} ${name}.cpp)
     target_link_libraries(ec-${name} PRIVATE ec_apps ec_options)
