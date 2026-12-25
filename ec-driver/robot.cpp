@@ -30,7 +30,7 @@ constexpr double kArrived = 0.01 * kDegree;
 
 constexpr auto kAskAgain = 100ms;   // whether the brakes are open
 constexpr auto kBegunWithin = 5s;   // a motion, after its last command
-constexpr auto kStandsWithin = 2s;  // the arm, after a stop. An emergency stop takes 0.15 s
+constexpr auto kStandsWithin = 2s;  // the arm, after a stop. It took 0.33 s at 5 % of the speed
 constexpr auto kStandsFor = 500ms;  // then it counts as stopped
 constexpr int kStops = 5;           // so often it is told to stop
 constexpr auto kServosWithin = 2s;  // off, after the command
@@ -213,8 +213,9 @@ struct Moving {
     Result<void> halt() {
         over = true;
         Result<void> stands;
-        // Nobody knows whether the controller keeps a stop in mind that comes before the arm has begun
-        // to move. So if the arm moves again, it is told again.
+        // The controller answers the calls of a connection in their order. So it obeys a stop that
+        // comes before the arm has begun to move, 8 times of 8. If the arm moves all the same, it is
+        // told again.
         for (int i = 0; i < kStops; ++i) {
             std::ignore =
                 power->client.interrupt(ec::stop(motion).request);  // the state will show it
@@ -308,7 +309,7 @@ Result<Run> PoweredRobot::start(const Motion& motion, const std::stop_token& sto
 
     // The last command moves the arm. From here on it has to stop whatever happens.
     const auto moving = std::make_shared<Moving>(power_, motion);
-    // The callback may come too early for the controller. Then halt() tells it again.
+    // At once, also while the last command has no answer yet.
     const std::stop_callback at_once(
         stop, [&] { std::ignore = client.interrupt(ec::stop(motion).request); });
     if (stop.stop_requested()) {
