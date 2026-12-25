@@ -2,8 +2,8 @@
 
 Drives an EC66 robot arm of Elite Robots, also sold as Annuo EA66, from a PC, and records what it does.
 
-So far it plans, records, and knows the calls of the controller. The part that sends them is still to come, so nothing
-here moves the arm yet.
+**Not yet tried on a real arm:** everything that makes a call to the controller, so all motions. It has only met the
+simulated arm of this repository. The states of the real one, and paths planned for it, have been checked with recordings.
 
 ## Build
 
@@ -50,7 +50,23 @@ while (const auto chunk = recording->next()) {
 }
 ```
 
-## Use the library
+## Use the libraries
+
+`ec::driver` is the arm on the network. A robot looks and asks. Once it is powered it can move, and when the last copy of
+that is gone the arm stands and its servos are off, however the program got there:
+
+```cpp
+#include <ec-driver/robot.hpp>
+
+std::stop_source stop;  // stop.request_stop() stops the arm, from any thread
+const ec::Result<void> done =
+    ec::Robot::connect("192.168.1.200")
+        .and_then([&](ec::Robot robot) { return robot.power_up(stop.get_token()); })
+        .and_then([&](ec::PoweredRobot arm) { return arm.move(trajectory, stop.get_token()); });
+if (!done) {
+    std::println("{}", done.error().message);
+}
+```
 
 `ec::arm` is the arm as geometry: where the flange is, which joints put it there, and whether the arm can follow a
 [path](docs/path-file.md).
@@ -75,46 +91,24 @@ if (trajectory) {
 }
 ```
 
-`ec::protocol` is what the controller says, and what one can say to it. It takes the bytes of port 8056 as they come:
+`ec::protocol` is what the controller says, and what one can say to it. It knows no network: bytes come in, states and
+lines come out. [docs/controller.md](docs/controller.md) says what the numbers are. The joints and the flange, for example,
+are not measured: they are where the controller wants the arm to be.
 
-```cpp
-#include <ec-protocol/state_decoder.hpp>
+`ec::sim` is the simulated controller, for the tests of a program that moves the arm.
 
-ec::StateDecoder decoder;
-for (const ec::State& state : decoder.decode(bytes)) {  // pieces of any size
-    // state.time, state.commanded, state.flange, state.speed, state.activity ...
-}
-```
-
-[docs/controller.md](docs/controller.md) says what these numbers are. The joints and the flange, for example, are not
-measured: they are where the controller wants the arm to be.
-
-And it makes the lines for port 8055, where each has to be answered before the next goes out:
-
-```cpp
-#include <ec-protocol/motion.hpp>
-#include <ec-protocol/obstacle.hpp>
-
-for (const ec::Obstacle obstacle : ec::obstacles(state)) {  // what keeps the arm from moving
-    // ec::remedy(obstacle): the command that removes it, if that does not take a person
-}
-for (const ec::Command& command : ec::commands(trajectory.value())) {
-    // ec::to_line(command.request, id): the line to send
-    // ec::to_answer(line): what came back
-    // ec::confirm(command, result): whether the controller has done it
-}
-```
-
-With CMake: `add_subdirectory(ec-driver)` and link `ec::arm` or `ec::protocol`. The programs and the tests are not built
-then, and only Eigen and Glaze are needed.
+With CMake: `add_subdirectory(ec-driver)`, and link `ec::arm` or `ec::protocol`. With `EC_BUILD_APPS` on there are
+`ec::driver` and `ec::sim` too.
 
 ## Layout
 
 ```
 ec-arm/        the arm as geometry
-ec-protocol/   what the controller says, and what one can say to it. No network, it takes and gives bytes
+ec-protocol/   what the controller says, and what one can say to it
+ec-sim/        a simulated controller with its arm
+ec-driver/     the arm on the network
 apps/          ec-record
-docs/          the path file, the controller, and the documents that are cited
+docs/          the files, the controller, and the documents that are cited
 testdata/      frames.bin: three states as the arm sent them
 external/      pl-record, as a submodule
 ```
@@ -124,7 +118,8 @@ Each source has its test beside it.
 ## Develop
 
 `pre-commit run --all-files` checks the formatting. The presets `host` and `host-clang` run the tests with GCC and Clang
-under AddressSanitizer and UBSan, and `tidy` runs clang-tidy 22.1.8 on every file. CI runs all of them.
+under AddressSanitizer and UBSan, `host-tsan` runs them under ThreadSanitizer, and `tidy` runs clang-tidy 22.1.8 on every
+file. CI runs all of them.
 
 ## License
 
