@@ -13,11 +13,23 @@ using asio::awaitable;
 using asio::ip::tcp;
 using namespace std::chrono_literals;
 
+namespace {
+
+/// SO_REUSEADDR. On POSIX systems it lets a port be opened again while an old connection of it still
+/// fades out. On Windows it would let two programs have the same port at a time.
+#ifdef _WIN32
+constexpr bool kReuseAddress = false;
+#else
+constexpr bool kReuseAddress = true;
+#endif
+
+}  // namespace
+
 struct Server::Network {
     Network(Answer of_calls, NextState of_arm, const ServerSettings& settings)
         : answer(std::move(of_calls)), next_state(std::move(of_arm)),
-          calls(io, {asio::ip::make_address(settings.address), settings.calls}),
-          states(io, {asio::ip::make_address(settings.address), settings.states}) {
+          calls(io, {asio::ip::make_address(settings.address), settings.calls}, kReuseAddress),
+          states(io, {asio::ip::make_address(settings.address), settings.states}, kReuseAddress) {
         asio::co_spawn(io, welcome(calls, &Network::talk), asio::detached);
         asio::co_spawn(io, welcome(states, &Network::tell), asio::detached);
     }

@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     app.add_option("METHOD", options.method, "of the manual, for example getDH")
         ->required()
         ->type_name("");
-    app.add_option("PARAMETERS", options.parameters, R"(as JSON, for example '{"index": 0}')")
+    app.add_option("PARAMETERS", options.parameters, R"(as JSON, for example "{\"index\": 0}")")
         ->type_name("");
     app.add_flag("--changes", options.changes,
                  "allows a call that changes something, or moves the arm");

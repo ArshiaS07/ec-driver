@@ -16,9 +16,14 @@ set(EC_SANITIZERS "" CACHE STRING "Sanitizers for ec-driver's own targets, e.g. 
 
 # Linked PRIVATE into ec-driver's own targets.
 add_library(ec_options INTERFACE)
-target_compile_options(ec_options INTERFACE
-    -Wall -Wextra -Wshadow -Wdouble-promotion -Wpedantic -Wconversion
-    $<$<BOOL:${EC_WARNINGS_AS_ERRORS}>:-Werror>)
+if(MSVC)
+    target_compile_options(ec_options INTERFACE /utf-8 /W4 $<$<BOOL:${EC_WARNINGS_AS_ERRORS}>:/WX>)
+    target_compile_definitions(ec_options INTERFACE _WIN32_WINNT=0x0A00 NOMINMAX)  # Windows 10, and no macro min()
+else()
+    target_compile_options(ec_options INTERFACE
+        -Wall -Wextra -Wshadow -Wdouble-promotion -Wpedantic -Wconversion
+        $<$<BOOL:${EC_WARNINGS_AS_ERRORS}>:-Werror>)
+endif()
 if(EC_SANITIZERS)
     target_compile_options(ec_options INTERFACE
         -fsanitize=${EC_SANITIZERS} -fno-sanitize-recover=all -fno-omit-frame-pointer)
@@ -55,5 +60,8 @@ if(EC_BUILD_APPS)
     add_subdirectory(ec-sim)
     add_subdirectory(ec-driver)
     add_subdirectory(external/pl-record EXCLUDE_FROM_ALL SYSTEM)
+    if(MSVC)  # its flags for warnings are those of GCC, which cl refuses
+        set_target_properties(pl_record_warnings PROPERTIES INTERFACE_COMPILE_OPTIONS "")
+    endif()
     add_subdirectory(apps)
 endif()
