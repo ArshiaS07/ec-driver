@@ -4,12 +4,13 @@ Drives an EC66 robot arm of Elite Robots, also sold as Annuo EA66, from a PC, an
 
 It has moved one real arm, an EA66 with version 3.15.3 of the controller, on 25 December 2026. What that arm did is in
 [docs/controller.md](docs/controller.md). **Newer than that day, and only tried with the simulated arm:** the tool and the
-frame of a path, the wait for the brakes after an emergency stop, and the look at the speed that is set on the pendant.
+frame of a path, the wait for the brakes after an emergency stop, the look at the speed that is set on the pendant, and
+everything on Windows.
 What the driver does not do is under [Limits](#limits).
 
 ## Build
 
-Linux, CMake 3.25, Ninja, GCC 15 and [vcpkg](https://vcpkg.io), as of 24 December 2026 or later:
+On Linux with CMake 3.25, Ninja, GCC 15 and [vcpkg](https://vcpkg.io), as of 24 December 2026 or later:
 
 ```
 git submodule update --init
@@ -18,8 +19,17 @@ git -C $VCPKG_ROOT pull
 cmake --workflow --preset release
 ```
 
+On Windows with Git and Visual Studio 2026 or its Build Tools. The workload "Desktop development with C++" brings CMake,
+Ninja and vcpkg. In the "x64 Native Tools Command Prompt" of the start menu:
+
+```
+git submodule update --init
+cmake --workflow --preset windows
+```
+
 The first build also builds the libraries: Asio, CLI11, Eigen, Glaze and GoogleTest. The programs are then in
-`build/release/apps/`.
+`build/release/apps/` or `build/windows/apps/`. Those for Windows run on other PCs too, from Windows 10 on, and each
+run of [CI](https://github.com/ArshiaS07/ec-driver/actions) keeps them as `ec-driver-windows` for 90 days.
 
 ## Programs
 
@@ -70,9 +80,11 @@ follows it, and switches the servos off. `ec-move` does the same with a single m
   sent. Once the emergency stop is released, the program clears the alarm itself and waits about 5 s for the brakes.
 - The speed that is set on the pendant for play and remote slows the arm down here too. The program says so and asks
   anyway.
-- **Ctrl-C stops the arm**, and so does closing the terminal. Whatever ends the program, the servos go off.
-- **Only `kill -9`, a failing PC or a broken cable prevent that, and then the arm goes on to the end of its path.** This does
-  not replace a hand at the emergency stop. When the arm gets out of sight, the program says so within about a second.
+- **Ctrl-C stops the arm**, and so does closing the terminal. Whatever ends the program, the servos go off. While text is
+  marked in the terminal of Windows, the first Ctrl-C only copies it.
+- **Only `kill -9`, the task manager, a failing PC or a broken cable prevent that, and then the arm goes on to the end of
+  its path.** This does not replace a hand at the emergency stop. When the arm gets out of sight, the program says so
+  within about a second.
 - `--journal calls.jsonl` writes every call and its answer into a [journal](docs/journal.md).
 
 ### With a tool, in a frame of your own
@@ -102,7 +114,7 @@ It only listens. Other programs can listen at the same time, and move the arm. *
 some states come 9 ms late, and fewer of them do for the one that connected first. The time in each state stays right.
 That is so even if the PC is too busy to listen: beside a large build, states were read up to 3 s late, and none was
 missing. An hour takes 440 MB. If the connection ends, the recording ends too, with exit code 1. What came before is in
-the file.
+the file. Only on Windows a killed `ec-record` may lose up to 4 kB, the last four states.
 
 The file is one of [pl-record](https://github.com/ArshiaS07/pl-record), whose library `pl::record` reads it.
 `ec::StateDecoder` turns the bytes into states of the arm:
@@ -178,7 +190,7 @@ With CMake: `add_subdirectory(ec-driver)`, and link `ec::arm` or `ec::protocol`.
   really is.
 - The arm slows down and speeds up by the times in the path. No program looks for the fastest way to follow it.
 - Digital inputs and outputs, a gripper and forces have no functions of their own, only `ec-call`.
-- Linux only, in the terminal, without a window.
+- There is no window, only the terminal.
 
 ## Layout
 
@@ -198,8 +210,8 @@ Each source has its test beside it.
 ## Develop
 
 `pre-commit run --all-files` checks the formatting. The presets `host` and `host-clang` run the tests with GCC and Clang
-under AddressSanitizer and UBSan, `host-tsan` runs them under ThreadSanitizer, and `tidy` runs clang-tidy 22.1.8 on every
-file. CI runs all of them.
+under AddressSanitizer and UBSan, `host-tsan` runs them under ThreadSanitizer, `tidy` runs clang-tidy 22.1.8 on every
+file, and `windows` runs the tests on Windows. CI runs all of them.
 
 ## License
 
