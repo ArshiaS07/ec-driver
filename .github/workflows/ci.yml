@@ -48,3 +48,44 @@ jobs:
           path: ~/.cache/vcpkg/archives
           key: vcpkg-${{ hashFiles('vcpkg.json') }}
       - run: cmake --workflow --preset ${{ matrix.preset }}
+
+  windows:
+    runs-on: windows-2025
+    env:
+      CTEST_PARALLEL_LEVEL: 8  # most tests wait
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: vcpkg, as of the baseline in vcpkg.json
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/vcpkg"
+          git init -q "$root"
+          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "$root" checkout -q FETCH_HEAD
+          "$root/bootstrap-vcpkg.bat" -disableMetrics
+      - name: Libraries built by an earlier run
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+      # vcvars64.bat brings the compiler, and a vcpkg whose list of packages takes six minutes to load.
+      - name: Workflow preset in the environment of Visual Studio
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
+          set "VCPKG_ROOT=%RUNNER_TEMP%\vcpkg"
+          cmake --workflow --preset windows
+      - name: The programs, with the licences of what is in them
+        shell: bash
+        run: |
+          mkdir programs
+          cp build/windows/apps/ec-*.exe LICENSE programs
+          for library in asio cli11 eigen3 glaze; do
+            cp "build/vcpkg/x64-windows-static-release/share/$library/copyright" "programs/LICENSE-$library"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ec-driver-windows
+          path: programs
