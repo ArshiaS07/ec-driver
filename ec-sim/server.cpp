@@ -3,6 +3,8 @@
 #include <asio.hpp>
 
 #include <list>
+#include <system_error>
+#include <tuple>
 #include <utility>
 
 namespace ec::sim {
@@ -87,6 +89,8 @@ void Server::hang_up() {
     asio::dispatch(network_->io, asio::use_future([this] {
                        for (const auto& connection : network_->open) {
                            if (const auto socket = connection.lock()) {
+                               std::error_code ignored;  // the other side may have gone first
+                               std::ignore = socket->shutdown(tcp::socket::shutdown_both, ignored);
                                socket->close();
                            }
                        }

@@ -7,6 +7,7 @@
 #include <mutex>
 #include <optional>
 #include <string_view>
+#include <tuple>
 
 namespace ec {
 
@@ -20,6 +21,9 @@ public:
     ~Connection() {
         io_.stop();
         io_.join();
+        // Or else Windows breaks the connection off. It may be lost already.
+        std::error_code ignored;
+        std::ignore = socket_.shutdown(tcp::socket::shutdown_both, ignored);
     }
 
     Connection(const Connection&) = delete;

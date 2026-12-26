@@ -3,6 +3,7 @@
 #include <ec-protocol/call.hpp>
 #include <ec-sim/server.hpp>
 
+#include <asio.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -15,6 +16,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -233,6 +235,24 @@ TEST_F(AController, LetsAListenerHearEveryCall) {
     EXPECT_EQ(heard[1].result.value(), "true");
     EXPECT_GE(heard[1].sent, heard[0].answered);
     EXPECT_GT(heard[1].answered, heard[1].sent);
+}
+
+TEST(AClient, EndsItsConnectionInOrder) {
+    asio::io_context io;
+    asio::ip::tcp::acceptor port(io, {asio::ip::address_v4::loopback(), 0});
+    asio::ip::tcp::socket controller(io);
+    {
+        Client it = Client::connect("127.0.0.1",
+                                    {.port = port.local_endpoint().port(), .answer_within = 20ms})
+                        .value();
+        controller = port.accept();
+        EXPECT_FALSE(it.call({"getServoStatus"}).has_value()) << "nobody answers";
+    }
+    std::string received;
+    std::error_code end;
+    asio::read(controller, asio::dynamic_buffer(received), end);
+    EXPECT_EQ(end, asio::error::eof);
+    EXPECT_THAT(received, HasSubstr("getServoStatus"));
 }
 
 TEST(NoController, IsAtAClosedPort) {
