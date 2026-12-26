@@ -7,7 +7,11 @@ on:
 
 jobs:
   windows:
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -26,7 +30,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/AppData/Local/vcpkg/archives
-          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-${{ matrix.os }}-${{ hashFiles('vcpkg.json') }}
       - name: Configure and build
         shell: cmd
         run: |
@@ -37,7 +41,7 @@ jobs:
       - name: Test
         if: always()
         shell: cmd
-        run: ctest --preset windows --timeout 90
+        run: ctest --preset windows --timeout 90 -j 8
       - name: Seeded faults
         if: always()
         shell: cmd
@@ -45,14 +49,10 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
           set VCPKG_ROOT=%RUNNER_TEMP%\vcpkg
           "C:\Program Files\Git\bin\bash.exe" .github/seed.sh
-      - name: Recorder library, as it is and with its buffer off after open()
+      - name: Race of a time limit
         if: always()
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
-          cl /nologo /std:c++latest /EHsc /O2 /W4 /I external\pl-record\core .github\probe.cpp external\pl-record\core\pl_record.cpp /Fe:as_it_is.exe
-          as_it_is.exe
-          "C:\Program Files\Git\usr\bin\sed.exe" -i "s/^    if (.file) {$/    file.rdbuf()->pubsetbuf(nullptr, 0);\n&/" external/pl-record/core/pl_record.cpp
-          git -C external/pl-record diff
-          cl /nologo /std:c++latest /EHsc /O2 /W4 /I external\pl-record\core .github\probe.cpp external\pl-record\core\pl_record.cpp /Fe:changed.exe
-          changed.exe
+          cl /nologo /std:c++latest /EHsc /O2 /DASIO_STANDALONE /D_WIN32_WINNT=0x0A00 /I build\vcpkg\x64-windows-static-release\include .github\race.cpp /Fe:race.exe
+          race.exe

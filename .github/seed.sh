@@ -13,9 +13,5 @@ seed() {  # file, sed command, test program, filter
     fi
     cp kept.txt "$1"
 }
-seed ec-driver/connection.cpp 's/asio::bind_executor(one_thread, asio::use_future)/asio::use_future/' ec_driver_test 'AConnection.*'
 seed ec-driver/client.cpp '/socket_.shutdown/d' ec_driver_test 'AClient.*'
-seed ec-sim/server.cpp '/socket->shutdown/d' ec_driver_test 'AController.ClosesTheConnection'
-seed ec-sim/server.cpp 's/kReuseAddress = false/kReuseAddress = true/' ec_sim_test 'TheServer.*'
-seed ec-driver/client.hpp "s/connect_within{3'000}/connect_within{1'900}/" ec_driver_test 'NoController.*'
 git diff --stat

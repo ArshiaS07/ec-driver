@@ -240,14 +240,19 @@ TEST_F(AController, LetsAListenerHearEveryCall) {
 TEST(AClient, EndsItsConnectionInOrder) {
     asio::io_context io;
     asio::ip::tcp::acceptor port(io, {asio::ip::address_v4::loopback(), 0});
+    asio::ip::tcp::socket controller(io);
     {
-        const auto it = Client::connect("127.0.0.1", {.port = port.local_endpoint().port()});
-        ASSERT_TRUE(it.has_value());
+        Client it = Client::connect("127.0.0.1",
+                                    {.port = port.local_endpoint().port(), .answer_within = 20ms})
+                        .value();
+        controller = port.accept();
+        EXPECT_FALSE(it.call({"getServoStatus"}).has_value()) << "nobody answers";
     }
-    std::array<char, 1> byte{};
-    std::error_code why;
-    port.accept().read_some(asio::buffer(byte), why);
-    EXPECT_EQ(why, asio::error::eof);
+    std::string received;
+    std::error_code end;
+    asio::read(controller, asio::dynamic_buffer(received), end);
+    EXPECT_EQ(end, asio::error::eof);
+    EXPECT_THAT(received, HasSubstr("getServoStatus"));
 }
 
 TEST(NoController, IsAtAClosedPort) {

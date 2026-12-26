@@ -28,6 +28,12 @@ bool wait_until(const std::function<bool()>& condition) {
     return true;
 }
 
+/// Without the carriage return with which Windows ends a line.
+std::string in_lines(std::string text) {
+    std::erase(text, '\r');
+    return text;
+}
+
 }  // namespace
 
 std::string text(const std::filesystem::path& file) {
@@ -36,11 +42,11 @@ std::string text(const std::filesystem::path& file) {
 }
 
 std::string Running::output() {
-    return console_ == Console::person ? shown() : text(output_);
+    return in_lines(console_ == Console::person ? shown() : text(output_));
 }
 
 std::string Running::errors() const {
-    return text(errors_);
+    return in_lines(text(errors_));
 }
 
 bool Running::says(std::string_view words) {

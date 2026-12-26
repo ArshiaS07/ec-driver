@@ -59,14 +59,12 @@ std::string in_quotes(std::string_view argument) {
     return text += '"';
 }
 
-/// Without the sequences that place and colour it (ECMA-48), and without carriage returns.
+/// Without the sequences that place and colour it (ECMA-48).
 std::string plain(std::string_view text) {
     std::string words;
     for (std::size_t i = 0; i < text.size(); ++i) {
         if (text[i] != '\x1b') {
-            if (text[i] != '\r') {
-                words += text[i];
-            }
+            words += text[i];
         } else if (text.substr(i + 1).starts_with('[')) {  // up to a letter, or @[\]^_`{|}~
             i = std::min(text.find_first_not_of("[0123456789:;<=>? !\"#$%&'()*+,-./", i + 1),
                          text.size());
