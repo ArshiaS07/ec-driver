@@ -26,9 +26,9 @@ struct Options {
     std::optional<int> tool, user;
 };
 
-/// Never over a file that is there already.
+/// Never over a file that is there already. The bytes are the same on every system.
 void save(const std::string& text, const std::string& name) {
-    std::ofstream file(name, std::ios::out | std::ios::noreplace);
+    std::ofstream file(name, std::ios::out | std::ios::binary | std::ios::noreplace);
     if (!(file << text << std::flush)) {
         throw std::runtime_error(std::format("{} is there already, or cannot be written", name));
     }
