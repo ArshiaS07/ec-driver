@@ -40,6 +40,17 @@ TEST_F(AConnection, IsOpened) {
     EXPECT_TRUE(at_once.value());
 }
 
+TEST_F(AConnection, IsOpenedEveryTime) {
+    tcp::acceptor port(io, {kHere, 0});
+    for (int i = 0; i < 3000; ++i) {
+        ASSERT_TRUE(open(socket, "127.0.0.1", port.local_endpoint().port(), 10s).has_value()) << i;
+        tcp::socket other = port.accept();
+        other.set_option(tcp::socket::linger(true, 0));  // or else the system runs out of ports
+        other.close();
+        socket.close();
+    }
+}
+
 TEST_F(AConnection, NeedsSomebodyAtTheOtherEnd) {
     const auto port = tcp::acceptor(io, {kHere, 0}).local_endpoint().port();  // free again
 
