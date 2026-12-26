@@ -30,9 +30,11 @@ std::string in_words(const std::error_code& code) {
 
 Result<void> open(tcp::socket& socket, const std::string& host, std::uint16_t port,
                   std::chrono::milliseconds within) {
+    const auto one_thread = socket.get_executor();  // cancel_after() needs that for its two ends
     try {
-        asio::co_spawn(socket.get_executor(), reach(socket, host, std::to_string(port)),
-                       asio::cancel_after(within, asio::use_future))
+        asio::co_spawn(
+            one_thread, reach(socket, host, std::to_string(port)),
+            asio::cancel_after(within, asio::bind_executor(one_thread, asio::use_future)))
             .get();
         return {};
     } catch (...) {

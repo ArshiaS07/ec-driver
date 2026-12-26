@@ -124,15 +124,20 @@ class EcRecordInterrupted : public EcRecord, public testing::WithParamInterface<
 TEST_P(EcRecordInterrupted, HasAWholeFile) {
     Running program = recorder();
     tcp::socket controller = connection();
-    asio::write(controller, asio::buffer("state", 5));
-    while (chunks().empty()) {
+    const Bytes piece(1000);
+    do {
+        asio::write(controller, asio::buffer(piece));
         std::this_thread::sleep_for(1ms);
-    }
+    } while (chunks().empty());
 
     GetParam().happens(program);
 
     EXPECT_EQ(program.exit_code(), 0) << program.errors();
-    EXPECT_EQ(chunks().size(), 1);
+    std::size_t kept = 0;
+    for (const Chunk& chunk : chunks()) {
+        kept += chunk.bytes.size();
+    }
+    EXPECT_THAT(program.errors(), HasSubstr(std::format(" s, {} kB in ", kept / 1000)));
 }
 
 INSTANTIATE_TEST_SUITE_P(, EcRecordInterrupted,

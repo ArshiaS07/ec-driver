@@ -18,7 +18,7 @@ set(EC_SANITIZERS "" CACHE STRING "Sanitizers for ec-driver's own targets, e.g. 
 add_library(ec_options INTERFACE)
 if(MSVC)
     target_compile_options(ec_options INTERFACE /utf-8 /W4 $<$<BOOL:${EC_WARNINGS_AS_ERRORS}>:/WX>)
-    target_compile_definitions(ec_options INTERFACE _WIN32_WINNT=0x0A00)  # Windows 10
+    target_compile_definitions(ec_options INTERFACE _WIN32_WINNT=0x0A00 NOMINMAX)  # Windows 10, and no macro min()
 else()
     target_compile_options(ec_options INTERFACE
         -Wall -Wextra -Wshadow -Wdouble-promotion -Wpedantic -Wconversion

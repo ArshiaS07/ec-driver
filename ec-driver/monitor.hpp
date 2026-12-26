@@ -17,7 +17,8 @@ namespace ec {
 
 struct MonitorSettings {
     std::uint16_t port = 8056;
-    std::chrono::milliseconds connect_within{2'000};  ///< a lost packet is sent again after 1 s
+    /// A lost packet is sent again after 1 s, and Windows tries a closed port for 2 s.
+    std::chrono::milliseconds connect_within{3'000};
 
     /// After so long without a state the connection counts as lost. In 4.4 hours of recordings the
     /// longest break was 0.2 s.

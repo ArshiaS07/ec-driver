@@ -3,6 +3,7 @@
 #include <ec-protocol/call.hpp>
 #include <ec-sim/server.hpp>
 
+#include <asio.hpp>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -15,6 +16,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -235,11 +237,25 @@ TEST_F(AController, LetsAListenerHearEveryCall) {
     EXPECT_GT(heard[1].answered, heard[1].sent);
 }
 
+TEST(AClient, EndsItsConnectionInOrder) {
+    asio::io_context io;
+    asio::ip::tcp::acceptor port(io, {asio::ip::address_v4::loopback(), 0});
+    {
+        const auto it = Client::connect("127.0.0.1", {.port = port.local_endpoint().port()});
+        ASSERT_TRUE(it.has_value());
+    }
+    std::array<char, 1> byte{};
+    std::error_code why;
+    port.accept().read_some(asio::buffer(byte), why);
+    EXPECT_EQ(why, asio::error::eof);
+}
+
 TEST(NoController, IsAtAClosedPort) {
     const auto it = Client::connect("127.0.0.1", {.port = 1});
     ASSERT_FALSE(it.has_value());
     EXPECT_EQ(it.error().kind, Error::Kind::connection);
-    EXPECT_THAT(it.error().message, StartsWith("127.0.0.1, port 1: "));
+    EXPECT_EQ(it.error().message,
+              "127.0.0.1, port 1: " + make_error_code(asio::error::connection_refused).message());
 }
 
 }  // namespace

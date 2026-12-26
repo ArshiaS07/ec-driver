@@ -45,7 +45,7 @@ Handle open(const std::string& name, DWORD access, DWORD creation) {
 /// Windows passes one line on, and the program takes it apart. So an argument stands in quotes, with
 /// a backslash before each quote in it, and twice as many where backslashes stand before a quote
 /// already (CommandLineToArgvW).
-std::string quoted(std::string_view argument) {
+std::string in_quotes(std::string_view argument) {
     std::string text = "\"";
     std::size_t backslashes = 0;
     for (const char c : argument) {
@@ -126,9 +126,9 @@ Running::Running(const std::string& program, const Texts& arguments,
         start.StartupInfo.hStdError = errors.get();
     }
 
-    std::string line = quoted(EC_PROGRAMS "/" + program + ".exe");
+    std::string line = in_quotes(EC_PROGRAMS "/" + program + ".exe");
     for (const std::string& argument : arguments) {
-        line += ' ' + quoted(argument);
+        line += ' ' + in_quotes(argument);
     }
     ::SetConsoleCtrlHandler(nullptr, FALSE);  // the program inherits whether Ctrl-C is disabled
     PROCESS_INFORMATION process{};
@@ -220,7 +220,7 @@ std::vector<Interruption> interruptions_at_a_terminal() {
 }
 
 std::vector<Interruption> interruptions_without_a_terminal() {
-    return {{"CtrlC", &Running::interrupt}};
+    return {{"CtrlC", &Running::interrupt}, {"ClosedWindow", &Running::close_terminal}};
 }
 
 std::string end_of_input() {

@@ -124,6 +124,16 @@ TEST(TheServer, TakesThePortsThatItIsGiven) {
     EXPECT_THROW(Server(echo, nothing, {.calls = calls}), std::system_error) << "it is taken";
 }
 
+TEST(TheServer, HasItsPortsAgainAtOnce) {
+    auto server = std::make_unique<Server>(echo, nothing);
+    const ServerSettings same{.calls = server->calls(), .states = server->states()};
+    Visitor one(same.calls);
+    one.say("hello\n");
+    EXPECT_EQ(one.line(), "hello\n");
+    server.reset();  // the system still keeps its side of the connection
+    EXPECT_NO_THROW(Server(echo, nothing, same));
+}
+
 TEST(TheServer, LeavesWithEverythingOpen) {
     auto server =
         std::make_unique<Server>([](std::string_view line) { return Reply{std::string(line), 1h}; },

@@ -20,6 +20,8 @@ public:
     ~Connection() {
         io_.stop();
         io_.join();
+        std::error_code ignored;  // the connection may be lost already
+        socket_.shutdown(tcp::socket::shutdown_both, ignored);  // or else Windows breaks it off
     }
 
     Connection(const Connection&) = delete;

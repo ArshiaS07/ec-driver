@@ -12,7 +12,8 @@
 
 namespace ec {
 
-/// Connects `socket` to a port of `host`. Another thread has to run the socket's executor.
+/// Connects `socket` to a port of `host`. Another thread has to run the socket's executor, and only
+/// one.
 Result<void> open(asio::ip::tcp::socket& socket, const std::string& host, std::uint16_t port,
                   std::chrono::milliseconds within);
 

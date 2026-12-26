@@ -115,8 +115,8 @@ std::function<void(Running&)> pressed(std::string_view keys) {
     return [keys](Running& program) { program.type(keys); };
 }
 
-void terminate(Running& program) {
-    ::kill(program.id(), SIGTERM);
+std::function<void(Running&)> sent(int signal) {
+    return [signal](Running& program) { ::kill(program.id(), signal); };
 }
 
 }  // namespace
@@ -127,11 +127,11 @@ std::vector<Interruption> interruptions_at_a_terminal() {
             {"CtrlBackslash", pressed("\x1c")},
             {"CtrlZ", pressed("\x1a")},
             {"ClosedWindow", &Running::close_terminal},
-            {"SigTerm", terminate}};
+            {"SigTerm", sent(SIGTERM)}};
 }
 
 std::vector<Interruption> interruptions_without_a_terminal() {
-    return {{"SigInt", &Running::interrupt}, {"SigTerm", terminate}};
+    return {{"SigInt", sent(SIGINT)}, {"SigTerm", sent(SIGTERM)}, {"SigHup", sent(SIGHUP)}};
 }
 
 std::string end_of_input() {

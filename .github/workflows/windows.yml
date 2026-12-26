@@ -31,10 +31,28 @@ jobs:
         shell: cmd
         run: |
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
-          cl
+          set VCPKG_ROOT=%RUNNER_TEMP%\vcpkg
           cmake --preset windows || exit /b 1
           cmake --build --preset windows -- -k 0
       - name: Test
         if: always()
         shell: cmd
         run: ctest --preset windows --timeout 90
+      - name: Seeded faults
+        if: always()
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
+          set VCPKG_ROOT=%RUNNER_TEMP%\vcpkg
+          "C:\Program Files\Git\bin\bash.exe" .github/seed.sh
+      - name: Recorder library, as it is and with its buffer off after open()
+        if: always()
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
+          cl /nologo /std:c++latest /EHsc /O2 /W4 /I external\pl-record\core .github\probe.cpp external\pl-record\core\pl_record.cpp /Fe:as_it_is.exe
+          as_it_is.exe
+          "C:\Program Files\Git\usr\bin\sed.exe" -i "s/^    if (.file) {$/    file.rdbuf()->pubsetbuf(nullptr, 0);\n&/" external/pl-record/core/pl_record.cpp
+          git -C external/pl-record diff
+          cl /nologo /std:c++latest /EHsc /O2 /W4 /I external\pl-record\core .github\probe.cpp external\pl-record\core\pl_record.cpp /Fe:changed.exe
+          changed.exe
