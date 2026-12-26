@@ -4,12 +4,11 @@
 
 #include <ec-sim/simulator.hpp>
 
-#include <unistd.h>
-
 #include <algorithm>
 #include <array>
 #include <format>
 #include <iostream>
+#include <latch>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,7 +76,7 @@ void simulate(const Options& options) {
             std::cout << std::format("{:?} is none of these words\n", word);
         }
     }
-    ::pause();  // without input it goes on until a signal ends it
+    std::latch(1).wait();  // without input it goes on until somebody ends it
 }
 
 }  // namespace
