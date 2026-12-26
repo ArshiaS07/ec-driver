@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <list>
+#include <string>
 #include <system_error>
 
 using namespace ec;
@@ -17,6 +18,11 @@ using Clock = std::chrono::steady_clock;
 namespace {
 
 const auto kHere = asio::ip::address_v4::loopback();
+
+/// As the system puts it.
+std::string words_for(asio::error::basic_errors error) {
+    return make_error_code(error).message();
+}
 
 struct AConnection : testing::Test {
     asio::thread_pool io{1};
@@ -37,11 +43,11 @@ TEST_F(AConnection, IsOpened) {
 TEST_F(AConnection, NeedsSomebodyAtTheOtherEnd) {
     const auto port = tcp::acceptor(io, {kHere, 0}).local_endpoint().port();  // free again
 
-    const auto opened = open(socket, "127.0.0.1", port, 1s);
+    const auto opened = open(socket, "127.0.0.1", port, 10s);  // Windows tries again for a while
 
     ASSERT_FALSE(opened.has_value());
     EXPECT_EQ(opened.error().kind, Error::Kind::connection);
-    EXPECT_EQ(opened.error().message, "Connection refused");
+    EXPECT_EQ(opened.error().message, words_for(asio::error::connection_refused));
 }
 
 TEST_F(AConnection, IsNotWaitedForWithoutEnd) {
@@ -71,7 +77,7 @@ TEST(TheEndOfAConnection, IsPutInWords) {
     };
     EXPECT_EQ(words(asio::error::eof), "the controller closed the connection");
     EXPECT_EQ(words(asio::error::operation_aborted), "nothing came for too long");
-    EXPECT_EQ(words(asio::error::connection_reset), "Connection reset by peer");
+    EXPECT_EQ(words(asio::error::connection_reset), words_for(asio::error::connection_reset));
 }
 
 TEST(AnError, SaysWhereItHappened) {

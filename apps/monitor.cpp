@@ -5,8 +5,6 @@
 #include <ec-driver/monitor.hpp>
 #include <ec-protocol/state.hpp>
 
-#include <unistd.h>
-
 #include <chrono>
 #include <format>
 #include <iostream>
@@ -72,7 +70,7 @@ void watch(const std::string& address) {
     const Monitor monitor = or_throw(Monitor::connect(address));
     const StopSignals signals;
     const auto begin = std::chrono::steady_clock::now();
-    const bool on_a_screen = ::isatty(STDOUT_FILENO) != 0;
+    const bool on_a_screen = output_is_terminal();
 
     std::println("{:>9}  {:16}{:8}{:8}{}", "time", "doing", "key", "servos", "synchronised");
     for (std::string shown;;) {

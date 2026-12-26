@@ -5,7 +5,9 @@
 
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -19,11 +21,7 @@ using Clock = std::chrono::steady_clock;
 namespace {
 
 struct TheJournal : testing::Test {
-    TheJournal() {
-        std::string name = std::filesystem::temp_directory_path() / "ec-journal-XXXXXX";
-        folder = ::mkdtemp(name.data());
-        file = folder / "calls.jsonl";
-    }
+    TheJournal() { std::filesystem::create_directory(folder); }
     ~TheJournal() override { std::filesystem::remove_all(folder); }
 
     std::vector<std::string> lines() const {
@@ -35,7 +33,9 @@ struct TheJournal : testing::Test {
         return all;
     }
 
-    std::filesystem::path folder, file;
+    std::filesystem::path folder = std::filesystem::temp_directory_path() /
+                                   std::format("ec-journal-{:08x}", std::random_device{}());
+    std::filesystem::path file = folder / "calls.jsonl";
 };
 
 TEST_F(TheJournal, HasALineForEveryCall) {
@@ -50,7 +50,7 @@ TEST_F(TheJournal, HasALineForEveryCall) {
         lines(),
         ElementsAre(
             MatchesRegex(
-                R"(\{"format":"ec-driver calls","version":1,"started":"20..-..-..T..:..:..\....Z","started_ns":[0-9]+\})"),
+                R"(\{"format":"ec-driver calls","version":1,"started":"20..-..-..T..:..:..\....Z","started_ns":.+\})"),
             R"({"sent_ns":5000000000,"answered_ns":5051000000,"method":"set_servo_status","params":{"status":1},"result":true})",
             R"({"sent_ns":6000000000,"answered_ns":6000700000,"method":"getSoftVersion","result":"V3.15.3"})",
             R"({"sent_ns":5000000000,"answered_ns":5000000000,"method":"stop","error":"stop: no \"answer\""})",

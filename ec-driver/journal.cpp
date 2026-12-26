@@ -50,8 +50,8 @@ glz::raw_json as_json(const std::string& text) {
 
 std::expected<std::function<void(const Exchange&)>, std::string>
 journal(const std::filesystem::path& file) {
-    const auto stream = std::make_shared<std::ofstream>(
-        file, std::ios::out | std::ios::binary | std::ios::noreplace);
+    const auto stream = std::make_shared<std::ofstream>(file, std::ios::out | std::ios::binary |
+                                                                  std::ios::noreplace);
     const auto now =
         std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
     *stream << json(wire::Head{.started = std::format("{:%FT%TZ}", now),

@@ -5,8 +5,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <csignal>
-#include <functional>
 #include <ostream>
 #include <string>
 #include <thread>
@@ -106,7 +104,7 @@ TEST_P(EcMoveRefused, SendsNothing) {
 INSTANTIATE_TEST_SUITE_P(, EcMoveRefused,
                          testing::Values(Refused{"No", "n\n"}, Refused{"OnlyEnter", "\n"},
                                          Refused{"Yesterday", "yesterday\n"},
-                                         Refused{"NoInput", "\x04"}),
+                                         Refused{"NoInput", end_of_input()}),
                          [](const auto& test) { return test.param.name; });
 
 TEST_F(EcMove, SendsNothingWithoutAPerson) {
@@ -145,13 +143,6 @@ TEST_F(EcMove, SaysThatTheArmPausesAndGoesOn) {
     EXPECT_EQ(program.exit_code(), 0) << program.errors();
 }
 
-struct Interruption {
-    std::string name;
-    std::function<void(Running&)> happens;
-    friend std::ostream& operator<<(std::ostream& out, const Interruption& it) {
-        return out << it.name;
-    }
-};
 struct EcMoveInterrupted : EcMove, testing::WithParamInterface<Interruption> {};
 
 TEST_P(EcMoveInterrupted, StopsTheArm) {
@@ -164,16 +155,8 @@ TEST_P(EcMoveInterrupted, StopsTheArm) {
     expect_at(there);
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    , EcMoveInterrupted,
-    testing::Values(Interruption{"CtrlC", [](Running& it) { it.type("\x03"); }},
-                    Interruption{"CtrlCAgainAndAgain",
-                                 [](Running& it) { it.type("\x03\x03\x03"); }},
-                    Interruption{"CtrlBackslash", [](Running& it) { it.type("\x1c"); }},
-                    Interruption{"CtrlZ", [](Running& it) { it.type("\x1a"); }},
-                    Interruption{"ClosedWindow", [](Running& it) { it.close_terminal(); }},
-                    Interruption{"SigTerm", [](Running& it) { it.send_signal(SIGTERM); }}),
-    [](const auto& test) { return test.param.name; });
+INSTANTIATE_TEST_SUITE_P(, EcMoveInterrupted, testing::ValuesIn(interruptions_at_a_terminal()),
+                         [](const auto& test) { return test.param.name; });
 
 TEST_F(EcMove, SaysWhenNobodyCanSeeTheServosAnyMore) {
     Running program = move({"--joint", "1", "--by", "-20", "--yes"});

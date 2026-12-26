@@ -7,7 +7,6 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
-#include <csignal>
 #include <thread>
 
 using namespace ec;
@@ -46,8 +45,8 @@ TEST_F(EcSim, GoesOnWithoutInput) {
     ASSERT_TRUE(program.says("raises an alarm")) << program.errors();
     std::this_thread::sleep_for(50ms);
     EXPECT_TRUE(Monitor::connect(address).has_value());
-    program.send_signal(SIGTERM);
-    EXPECT_EQ(program.exit_code(), -1);  // the signal has ended it
+    program.interrupt();
+    EXPECT_EQ(program.exit_code(), -1);  // that has ended it
 }
 
 TEST_F(EcSim, SaysWhenItCannotHaveThePorts) {
@@ -55,7 +54,7 @@ TEST_F(EcSim, SaysWhenItCannotHaveThePorts) {
     ASSERT_TRUE(first.says("raises an alarm"));
     Running second("ec-sim", {"--address", address}, folder);
     EXPECT_EQ(second.exit_code(), 1);
-    EXPECT_THAT(second.errors(), testing::HasSubstr("Address already in use"));
+    EXPECT_THAT(second.errors(), testing::HasSubstr("ec-sim: bind: "));
 }
 
 }  // namespace

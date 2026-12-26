@@ -1,0 +1,40 @@
+# Temporary: shows every mistake at once.
+name: Windows
+
+on:
+  push:
+    branches: [windows]
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: vcpkg, as of the baseline in vcpkg.json
+        shell: bash
+        run: |
+          root="$RUNNER_TEMP/vcpkg"
+          git init -q "$root"
+          git -C "$root" fetch -q --depth 1 https://github.com/microsoft/vcpkg "$(jq -r '."builtin-baseline"' vcpkg.json)"
+          git -C "$root" checkout -q FETCH_HEAD
+          "$root/bootstrap-vcpkg.bat" -disableMetrics
+          echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+      - name: Libraries built by an earlier run
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-windows-${{ hashFiles('vcpkg.json') }}
+      - name: Configure and build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find VC\Auxiliary\Build\vcvars64.bat`) do call "%%i"
+          cl
+          cmake --preset windows || exit /b 1
+          cmake --build --preset windows -- -k 0
+      - name: Test
+        if: always()
+        shell: cmd
+        run: ctest --preset windows --timeout 90

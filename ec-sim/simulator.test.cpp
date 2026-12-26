@@ -66,8 +66,7 @@ TEST(TheSimulator, DoesWhatItIsToldAndShowsIt) {
     EXPECT_THAT(visitor.ask(calls::switch_servos(true).request), HasSubstr(R"("result":"true")"));
     const State home = visitor.wait_for([](const State& state) { return state.servos_on; });
     const Joints there = home.commanded + Joints::Constant(0.01);
-    EXPECT_THAT(visitor.ask(calls::move_joints(there, 1).request),
-                HasSubstr(R"("result":"true")"));
+    EXPECT_THAT(visitor.ask(calls::move_joints(there, 1).request), HasSubstr(R"("result":"true")"));
     visitor.wait_for([](const State& state) { return state.activity == Activity::moving; });
     const State end =
         visitor.wait_for([](const State& state) { return state.activity == Activity::still; });

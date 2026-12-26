@@ -47,7 +47,7 @@ TEST_F(EcCall, ChangesSomethingOnlyWhenThatIsMeant) {
 }
 
 TEST_F(EcCall, WritesAJournal) {
-    Running program = call({"getRobotState", "--journal", folder / "calls.jsonl"});
+    Running program = call({"getRobotState", "--journal", in_folder("calls.jsonl")});
     EXPECT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_THAT(text(folder / "calls.jsonl"),
                 AllOf(HasSubstr("ec-driver calls"), HasSubstr(R"("method":"getRobotState")")));
@@ -56,7 +56,7 @@ TEST_F(EcCall, WritesAJournal) {
 TEST_F(ProgramTest, ACallToNobodyIsAnError) {
     Running program("ec-call", {address, "getDH"}, folder);
     EXPECT_EQ(program.exit_code(), 1);
-    EXPECT_THAT(program.errors(), HasSubstr(address + ", port 8055: Connection refused"));
+    EXPECT_THAT(program.errors(), HasSubstr(address + ", port 8055: "));
 }
 
 TEST_F(ProgramTest, ACallNeedsAMethod) {

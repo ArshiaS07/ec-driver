@@ -9,22 +9,42 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "g++",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VCPKG_INSTALLED_DIR": "${sourceDir}/build/vcpkg",
+        "VCPKG_INSTALLED_DIR": "${sourceDir}/build/vcpkg"
+      }
+    },
+    {
+      "name": "linux",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "g++",
         "VCPKG_TARGET_TRIPLET": "x64-linux-release"
       }
     },
     {
       "name": "release",
       "displayName": "The programs, optimized",
-      "inherits": "base",
+      "inherits": "linux",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "windows",
+      "displayName": "The programs for Windows, optimized",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-release"
+      }
     },
     {
       "name": "host",
       "displayName": "GCC, AddressSanitizer + UBSan, tests",
-      "inherits": "base",
+      "inherits": "linux",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "EC_SANITIZERS": "address,undefined"
@@ -45,7 +65,7 @@
     {
       "name": "tidy",
       "displayName": "Clang, clang-tidy on every file",
-      "inherits": "base",
+      "inherits": "linux",
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_BUILD_TYPE": "Debug",
@@ -55,6 +75,7 @@
   ],
   "buildPresets": [
     { "name": "release", "configurePreset": "release" },
+    { "name": "windows", "configurePreset": "windows" },
     { "name": "host", "configurePreset": "host" },
     { "name": "host-clang", "configurePreset": "host-clang" },
     { "name": "host-tsan", "configurePreset": "host-tsan" },
@@ -67,6 +88,7 @@
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
     },
+    { "name": "windows", "inherits": "release", "configurePreset": "windows" },
     { "name": "host", "inherits": "release", "configurePreset": "host" },
     { "name": "host-clang", "inherits": "release", "configurePreset": "host-clang" },
     { "name": "host-tsan", "inherits": "release", "configurePreset": "host-tsan" }
@@ -78,6 +100,14 @@
         { "type": "configure", "name": "release" },
         { "type": "build", "name": "release" },
         { "type": "test", "name": "release" }
+      ]
+    },
+    {
+      "name": "windows",
+      "steps": [
+        { "type": "configure", "name": "windows" },
+        { "type": "build", "name": "windows" },
+        { "type": "test", "name": "windows" }
       ]
     },
     {
