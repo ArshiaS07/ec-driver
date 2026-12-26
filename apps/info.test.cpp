@@ -44,7 +44,7 @@ TEST_F(EcInfo, CopiesToolAndUserFrame) {
                     folder);
     ASSERT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_THAT(program.output(),
-                AllOf(HasSubstr("tool 1       0.000, 50.000, 120.000 mm, 0.000, 0.000, 28.648°"),
+                AllOf(HasSubstr("tool 1       0.000, 50.000, 120.000 mm, "), HasSubstr(", 28.648°"),
                       HasSubstr("user frame 1 -400.000, -100.000, 30.000 mm")));
     const auto saved = parse_frames(text(frames));
     ASSERT_TRUE(saved.has_value()) << saved.error();

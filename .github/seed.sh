@@ -13,5 +13,8 @@ seed() {  # file, sed command, test program, filter
     fi
     cp kept.txt "$1"
 }
-seed ec-driver/client.cpp '/socket_.shutdown/d' ec_driver_test 'AClient.*'
+for i in 1 2 3 4 5; do
+    seed ec-driver/connection.cpp 's/asio::bind_executor(one_thread, asio::use_future)/asio::use_future/' ec_driver_test 'AConnection.IsOpenedEveryTime'
+done
+for i in 1 2 3 4 5; do "$(find build/windows -name ec_driver_test.exe)" "--gtest_filter=nothing" --gtest_brief=1; done
 git diff --stat
