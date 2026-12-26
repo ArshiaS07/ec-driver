@@ -13,8 +13,9 @@ seed() {  # file, sed command, test program, filter
     fi
     cp kept.txt "$1"
 }
-for i in 1 2 3 4 5; do
-    seed ec-driver/connection.cpp 's/asio::bind_executor(one_thread, asio::use_future)/asio::use_future/' ec_driver_test 'AConnection.IsOpenedEveryTime'
-done
-for i in 1 2 3 4 5; do "$(find build/windows -name ec_driver_test.exe)" "--gtest_filter=nothing" --gtest_brief=1; done
+test=$(find build/windows -name ec_driver_test.exe)
+for i in 1 2 3 4 5; do "$test" --gtest_filter=AConnection.IsOpenedEveryTime | grep -E "OK|FAILED  " | head -1; done
+sed -i 's/asio::bind_executor(one_thread, asio::use_future)/asio::use_future/' ec-driver/connection.cpp
 git diff --stat
+cmake --build build/windows --target ec_driver_test | tail -1
+for i in 1 2 3 4 5 6 7 8 9 10; do "$test" --gtest_filter=AConnection.IsOpenedEveryTime | grep -E "OK|FAILED  |broken" | head -2; done
