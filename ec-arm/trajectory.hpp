@@ -88,15 +88,15 @@ private:
     explicit Trajectory(std::vector<JointPoint> points) : points_(std::move(points)) {}
 
     friend std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
-                                                     const Joints& near, const Frames& frames);
+                                                     const Joints& from, const Frames& frames);
 
     std::vector<JointPoint> points_;
 };
 
 /// The way along the path. The tool passes every waypoint in time, at a steady speed in between,
 /// and rests at both ends and at every pause. No joint swings past a waypoint. Of the postures that
-/// are possible at the start it takes the one nearest to `near`, and stays in it.
+/// are possible at the start it takes the one nearest to `from`, and stays in it.
 std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
-                                          const Joints& near, const Frames& frames = {});
+                                          const Joints& from, const Frames& frames = {});
 
 }  // namespace ec

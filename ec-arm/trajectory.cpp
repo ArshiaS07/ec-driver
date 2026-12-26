@@ -81,11 +81,11 @@ double farthest_joint(const Joints& from, const Joints& to) {
 }
 
 std::expected<std::vector<JointPoint>, PlanError>
-solved(const Geometry& geometry, std::span<const Waypoint> path, const Joints& near) {
+solved(const Geometry& geometry, std::span<const Waypoint> path, const Joints& from) {
     std::vector<JointPoint> points;
     points.reserve(path.size());
     for (const auto& [time, flange] : path) {
-        const Joints& last = points.empty() ? near : points.back().joints;
+        const Joints& last = points.empty() ? from : points.back().joints;
         auto postures = inverse(geometry, flange);
         if (postures.empty()) {
             return std::unexpected(PlanError{Reason::out_of_reach, time});
@@ -223,11 +223,11 @@ Arm ec66() {
 }
 
 std::expected<Trajectory, PlanError> plan(const Arm& arm, std::span<const Waypoint> path,
-                                          const Joints& near, const Frames& frames) {
+                                          const Joints& from, const Frames& frames) {
     if (const auto mistake = first_mistake(path)) {
         return std::unexpected(*mistake);
     }
-    return solved(arm.geometry, of_the_flange(filled(path, frames.tool), frames), near)
+    return solved(arm.geometry, of_the_flange(filled(path, frames.tool), frames), from)
         .transform(sampled)
         .and_then([&](auto points) { return checked(arm.limits, std::move(points)); })
         .transform([](auto points) { return Trajectory(std::move(points)); });

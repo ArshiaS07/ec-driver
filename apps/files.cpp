@@ -90,15 +90,15 @@ std::string table(const Trajectory& trajectory, const Limits& limits) {
     return text;
 }
 
-Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& near,
+Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& from,
                    const Frames& frames) {
-    auto trajectory = plan(arm, path, near, frames);
+    auto trajectory = plan(arm, path, from, frames);
     if (trajectory) {
         return *std::move(trajectory);
     }
     std::string why = "the arm cannot follow the path, " + describe(trajectory.error());
     const auto fits = [&](int percent) {
-        return plan(arm, slowed(path, percent), near, frames).has_value();
+        return plan(arm, slowed(path, percent), from, frames).has_value();
     };
     const auto speeds = std::views::iota(1, 20) | std::views::reverse |
                         std::views::transform([](int i) { return 5 * i; });
