@@ -42,8 +42,8 @@ Eigen::Isometry3d moved(double x, double y, double z) {
 }
 
 /// The trajectory along a path that the arm can follow.
-Trajectory planned(const Path& path, const Joints& near = kHome) {
-    auto trajectory = plan(kArm, path, near);
+Trajectory planned(const Path& path, const Joints& from = kHome) {
+    auto trajectory = plan(kArm, path, from);
     EXPECT_TRUE(trajectory.has_value())
         << "refused for reason " << static_cast<int>(trajectory.error().reason) << " at "
         << trajectory.error().at.count() << " s, joint " << trajectory.error().joint;
@@ -222,8 +222,8 @@ TEST(Plan, StartsInTheNearestPosture) {
     const auto ways = inverse(kArm.geometry, kStart);
     ASSERT_THAT(ways, SizeIs(8));
     for (const Joints& way : ways) {
-        const Joints near = way + Joints::Constant(0.1);
-        const auto trajectory = planned({{0s, kStart}, {1s, moved(0, 0, 0.01)}}, near);
+        const Joints beside = way + Joints::Constant(0.1);
+        const auto trajectory = planned({{0s, kStart}, {1s, moved(0, 0, 0.01)}}, beside);
         EXPECT_LT(farthest(trajectory.start(), way), 1e-9);
     }
 }

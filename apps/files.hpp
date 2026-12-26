@@ -21,7 +21,7 @@ std::string summary(std::span<const Waypoint> path, const Frames& frames);
 std::string table(const Trajectory& trajectory, const Limits& limits);
 
 /// The trajectory. If there is none, an exception says why, and at which speed there would be one.
-Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& near,
+Trajectory planned(const Arm& arm, std::span<const Waypoint> path, const Joints& from,
                    const Frames& frames);
 
 }  // namespace ec::apps
