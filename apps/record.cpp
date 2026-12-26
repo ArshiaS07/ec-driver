@@ -7,22 +7,22 @@
 #include <asio.hpp>
 
 #include <algorithm>
-#include <array>
 #include <chrono>
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <limits>
-#include <optional>
 #include <print>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 using namespace ec;
 using namespace ec::apps;
@@ -36,49 +36,28 @@ struct Options {
     double seconds = std::numeric_limits<double>::max();
 };
 
-/// Puts what the controller sends into a file, for as long as the context runs, and stops the
-/// context when nothing more can come.
-class Recording {
-public:
-    Recording(asio::io_context& io, tcp::socket& socket, Writer file)
-        : io_(io), socket_(socket), file_(std::move(file)) {
-        read();
-    }
-
-    std::uint64_t bytes() const { return bytes_; }
-
-    /// Why nothing more can come.
-    const std::optional<std::string>& error() const { return error_; }
-
-private:
-    void read() {
-        socket_.async_read_some(
-            asio::buffer(buffer_), [this](std::error_code error, std::size_t size) {
-                const auto arrival = std::chrono::steady_clock::now();
-                if (error) {
-                    return end("the connection ended: " + error.message());
-                }
-                if (const auto written = file_.write(arrival, std::span(buffer_).first(size));
-                    !written) {
-                    return end(written.error());
-                }
-                bytes_ += size;
-                read();
-            });
-    }
-
-    void end(std::string why) {
-        error_ = std::move(why);
-        io_.stop();
-    }
-
-    asio::io_context& io_;
-    tcp::socket& socket_;
-    Writer file_;
-    std::array<std::byte, 65536> buffer_{};  // half a second of states
-    std::uint64_t bytes_ = 0;
-    std::optional<std::string> error_;
+/// What a recording has come to.
+struct Outcome {
+    std::uint64_t bytes = 0;
+    Seconds length{};
+    std::string why;  ///< it ended. Empty if somebody had asked for the end
 };
+
+/// Puts what the controller sends into the file, until one of the two fails. Returns why.
+asio::awaitable<std::string> keep(tcp::socket& socket, Writer file, std::uint64_t& bytes) {
+    for (std::vector<std::byte> buffer(65536);;) {  // half a second of states
+        const auto [error, size] =
+            co_await socket.async_read_some(asio::buffer(buffer), asio::as_tuple);
+        const auto arrival = std::chrono::steady_clock::now();
+        if (error) {
+            co_return "the connection ended: " + error.message();
+        }
+        if (const auto written = file.write(arrival, std::span(buffer).first(size)); !written) {
+            co_return written.error();
+        }
+        bytes += size;
+    }
+}
 
 /// Connects to the port where the controller sends its states unasked (SDK manual, 3).
 tcp::socket connect(asio::io_context& io, const std::string& address) {
@@ -94,7 +73,8 @@ tcp::socket connect(asio::io_context& io, const std::string& address) {
     return socket;
 }
 
-void record(const Options& options) {
+/// The file is closed when it returns.
+Outcome listen(const Options& options) {
     asio::io_context io;
     tcp::socket socket = connect(io, options.address);
 
@@ -106,29 +86,38 @@ void record(const Options& options) {
 
     asio::signal_set signals(io, SIGINT, SIGTERM);
     signals.async_wait([&](std::error_code, int) { io.stop(); });
-    Recording recording(io, socket, std::move(file));
+    Outcome so_far;
+    asio::co_spawn(io, keep(socket, std::move(file), so_far.bytes),
+                   [&](const std::exception_ptr& fault, std::string why) {
+                       if (fault) {
+                           std::rethrow_exception(fault);
+                       }
+                       so_far.why = std::move(why);
+                       io.stop();
+                   });
     const auto start = std::chrono::steady_clock::now();
-    Seconds length{};
-    while (!io.stopped() && length.count() < options.seconds) {
-        const std::uint64_t before = recording.bytes();
-        const Seconds round = std::min(Seconds(1), Seconds(options.seconds) - length);
+    while (!io.stopped() && so_far.length.count() < options.seconds) {
+        const std::uint64_t before = so_far.bytes;
+        const Seconds round = std::min(Seconds(1), Seconds(options.seconds) - so_far.length);
         io.run_for(std::chrono::ceil<std::chrono::milliseconds>(round));
-        length = std::chrono::steady_clock::now() - start;
+        so_far.length = std::chrono::steady_clock::now() - start;
         if (!io.stopped()) {  // the rate of an unfinished round would look like a loss
-            std::print(stderr, "\r{:6.0f} s {:8} kB {:6.1f} kB/s", length.count(),
-                       recording.bytes() / 1000,
-                       static_cast<double>(recording.bytes() - before) / 1000 / round.count());
+            std::print(stderr, "\r{:6.0f} s {:8} kB {:6.1f} kB/s", so_far.length.count(),
+                       so_far.bytes / 1000,
+                       static_cast<double>(so_far.bytes - before) / 1000 / round.count());
         }
     }
     std::println(stderr, "");
+    return so_far;
+}
 
-    const std::string why = recording.error().value_or("");
-    if (recording.bytes() == 0) {
+void record(const Options& options) {
+    const auto [bytes, length, why] = listen(options);
+    if (bytes == 0) {
         std::filesystem::remove(options.file);
         throw std::runtime_error("nothing came, so there is no file. " + why);
     }
-    std::println(stderr, "{:.1f} s, {} kB in {}", length.count(), recording.bytes() / 1000,
-                 options.file);
+    std::println(stderr, "{:.1f} s, {} kB in {}", length.count(), bytes / 1000, options.file);
     if (!why.empty()) {
         throw std::runtime_error(why);
     }
