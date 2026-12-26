@@ -10,7 +10,6 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
-#include <csignal>
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -38,11 +37,11 @@ namespace {
 
 class EcRecord : public ProgramTest {
 protected:
-    std::string file() const { return folder / "arm.bsr"; }
+    std::string file() const { return in_folder("arm.bsr"); }
 
     Running recorder(Texts options = {}) const {
         options.insert(options.end(), {address, file()});
-        return Running("ec-record", std::move(options), folder);
+        return Running("ec-record", options, folder);
     }
 
     /// Waits until the program connects.
@@ -120,34 +119,41 @@ TEST_F(EcRecord, EndsAfterTheTimeAskedFor) {
     EXPECT_THAT(program.errors(), HasSubstr("kB/s"));
 }
 
-class EcRecordSignal : public EcRecord, public testing::WithParamInterface<int> {};
+class EcRecordInterrupted : public EcRecord, public testing::WithParamInterface<Interruption> {};
 
-TEST_P(EcRecordSignal, EndsTheRecording) {
+TEST_P(EcRecordInterrupted, HasAWholeFile) {
     Running program = recorder();
     tcp::socket controller = connection();
-    asio::write(controller, asio::buffer("state", 5));
-    while (chunks().empty()) {
+    const Bytes piece(1000);
+    do {
+        asio::write(controller, asio::buffer(piece));
         std::this_thread::sleep_for(1ms);
-    }
+    } while (chunks().empty());
 
-    program.send_signal(GetParam());
+    GetParam().happens(program);
 
     EXPECT_EQ(program.exit_code(), 0) << program.errors();
-    EXPECT_EQ(chunks().size(), 1);
+    std::size_t kept = 0;
+    for (const Chunk& chunk : chunks()) {
+        kept += chunk.bytes.size();
+    }
+    EXPECT_THAT(program.errors(), HasSubstr(std::format(" s, {} kB in ", kept / 1000)));
 }
 
-INSTANTIATE_TEST_SUITE_P(, EcRecordSignal, testing::Values(SIGINT, SIGTERM));
+INSTANTIATE_TEST_SUITE_P(, EcRecordInterrupted,
+                         testing::ValuesIn(interruptions_without_a_terminal()),
+                         [](const auto& test) { return test.param.name; });
 
 TEST_F(EcRecord, EndsWhenTheFileCannotGrow) {
-    // The program inherits this: a write beyond the limit then fails, as on a full disk.
-    ASSERT_NE(std::signal(SIGXFSZ, SIG_IGN), SIG_ERR);
     Running program = recorder();
     tcp::socket controller = connection();
-    program.limit_files(4096);
+    if (!program.limit_files(4096)) {
+        GTEST_SKIP() << "this system has no limit for the size of a file";
+    }
     send_states(std::move(controller));
 
     EXPECT_EQ(program.exit_code(), 1);
-    EXPECT_THAT(program.errors(), HasSubstr("cannot be extended: File too large"));
+    EXPECT_THAT(program.errors(), HasSubstr("cannot be extended"));
     EXPECT_FALSE(chunks().empty());
 }
 
@@ -165,7 +171,7 @@ TEST_F(EcRecord, SaysWhenNobodyAnswers) {
 
     Running program = recorder();
     EXPECT_EQ(program.exit_code(), 1);
-    EXPECT_THAT(program.errors(), HasSubstr(address + ", port 8056: Connection refused"));
+    EXPECT_THAT(program.errors(), HasSubstr(address + ", port 8056: "));
     EXPECT_FALSE(std::filesystem::exists(file()));
 }
 

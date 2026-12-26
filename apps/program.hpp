@@ -1,6 +1,8 @@
 // What the programs have in common: their arguments, their end, and the person at the terminal.
 #pragma once
 
+#include "terminal.hpp"
+
 #include <ec-arm/arm.hpp>
 #include <ec-arm/trajectory.hpp>
 #include <ec-driver/client.hpp>
@@ -8,12 +10,10 @@
 #include <ec-protocol/error.hpp>
 
 #include <CLI/CLI.hpp>
-#include <asio.hpp>
 
 #include <expected>
 #include <functional>
 #include <stdexcept>
-#include <stop_token>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -57,20 +57,6 @@ T or_throw(std::expected<T, E> result) {
 
 /// For the calls of a program. Without a name of a file there is no journal.
 ClientSettings with_journal(const std::string& file);
-
-/// While it lives, Ctrl-C and the other signals that would end the program only ask for a stop. So
-/// does Ctrl-Z: a program that sleeps cannot stop its arm.
-class StopSignals {
-public:
-    StopSignals();
-
-    std::stop_token token() const { return stop_.get_token(); }
-
-private:
-    std::stop_source stop_;
-    asio::thread_pool io_{1};
-    asio::signal_set signals_{io_};
-};
 
 /// Asks a person for a y. Without a terminal there is nobody to ask, and the answer is no.
 bool agreed(std::string_view question);

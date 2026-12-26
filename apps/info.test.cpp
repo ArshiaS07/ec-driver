@@ -19,7 +19,7 @@ using testing::IsEmpty;
 namespace {
 
 struct EcInfo : ArmTest {
-    std::string arm = folder / "arm.yaml", frames = folder / "frames.yaml";
+    std::string arm = in_folder("arm.yaml"), frames = in_folder("frames.yaml");
 };
 
 TEST_F(EcInfo, TellsAboutTheControllerAndItsArm) {

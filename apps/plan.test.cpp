@@ -37,7 +37,7 @@ struct EcPlan : ProgramTest {
         return Running("ec-plan", all, folder);
     }
 
-    std::string path = folder / "path.txt", arm = folder / "arm.yaml";
+    std::string path = in_folder("path.txt"), arm = in_folder("arm.yaml");
 };
 
 TEST_F(EcPlan, ShowsHowTheJointsTurn) {
@@ -58,7 +58,7 @@ TEST_F(EcPlan, MovesAToolInTheWorkFrame) {
     const std::string joints = table(flange);
 
     // The same way of the flange, for a tool 10 cm below it
-    const std::string frames = folder / "frames.yaml";
+    const std::string frames = in_folder("frames.yaml");
     std::ofstream(frames) << to_text(
         Frames{.tool = Eigen::Isometry3d(Eigen::Translation3d(0, 0, 0.1)),
                .work = Eigen::Isometry3d(Eigen::Translation3d(-0.4, -0.086, 0.3))});

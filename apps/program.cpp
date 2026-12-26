@@ -2,15 +2,9 @@
 
 #include <ec-driver/journal.hpp>
 
-#include <unistd.h>
-
-#include <csignal>
-#include <cstdio>
 #include <exception>
 #include <iostream>
 #include <print>
-#include <system_error>
-#include <tuple>
 
 namespace ec::apps {
 
@@ -21,9 +15,7 @@ int run(CLI::App& app, int argc, char** argv, const std::function<void()>& work)
     } catch (const CLI::ParseError& e) {
         return app.exit(e) == 0 ? 0 : 2;  // --help and --version are no mistakes
     }
-    // Every line appears at once, also in a file. A closed output is an exception, and no sudden end.
-    std::ignore = std::setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);
-    std::ignore = std::signal(SIGPIPE, SIG_IGN);
+    prepare_output();
     try {
         work();
         return 0;
@@ -79,19 +71,8 @@ ClientSettings with_journal(const std::string& file) {
     return file.empty() ? ClientSettings{} : ClientSettings{.listener = or_throw(journal(file))};
 }
 
-StopSignals::StopSignals() {
-    for (const int signal : {SIGINT, SIGQUIT, SIGTERM, SIGHUP, SIGTSTP}) {
-        signals_.add(signal);
-    }
-    signals_.async_wait([this](std::error_code error, int) {
-        if (!error) {
-            stop_.request_stop();
-        }
-    });
-}
-
 bool agreed(std::string_view question) {
-    if (::isatty(STDIN_FILENO) == 0) {
+    if (!input_is_terminal()) {
         std::println("{} There is no terminal to ask at, so no. With --yes it goes on.", question);
         return false;
     }

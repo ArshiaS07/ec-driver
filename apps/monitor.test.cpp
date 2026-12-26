@@ -4,7 +4,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <csignal>
 
 using namespace ec;
 using namespace ec::apps;
@@ -24,7 +23,7 @@ TEST_F(EcMonitor, ShowsWhatChanges) {
     simulator.with([](sim::Controller& it, sim::Time now) { it.press_emergency_stop(now); });
     EXPECT_TRUE(program.says("emergency stop  teach   off     no\n"));
 
-    program.send_signal(SIGINT);
+    program.interrupt();
     EXPECT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_EQ(std::ranges::count(program.output(), '\n'), 5) << program.output();
 }

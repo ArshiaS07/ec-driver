@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <csignal>
 #include <format>
 #include <fstream>
 #include <numbers>
@@ -59,17 +58,17 @@ struct EcPlay : ArmTest {
     /// Of the flange, at the start and at the end of the path.
     const Eigen::Isometry3d start =
         Translation3d(0, 0, 10 * kMillimetre) * forward(ec66().geometry, kHome);
-    std::string path = folder / "path.txt", arm = folder / "arm.yaml";
+    std::string path = in_folder("path.txt"), arm = in_folder("arm.yaml");
 };
 
 TEST_F(EcPlay, FollowsAPathWhileItIsRecorded) {
     write_path(2);
-    Running recorder("ec-record", {address, folder / "arm.bsr"}, folder);
+    Running recorder("ec-record", {address, in_folder("arm.bsr")}, folder);
     ASSERT_TRUE(recorder.says("kB/s"));
 
     Running program = play();
     ASSERT_EQ(program.exit_code(), 0) << program.errors();
-    recorder.send_signal(SIGINT);
+    recorder.interrupt();
     ASSERT_EQ(recorder.exit_code(), 0) << recorder.errors();
 
     std::vector<State> states;
@@ -100,9 +99,9 @@ TEST_F(EcPlay, MovesAToolInTheWorkFrame) {
     const Frames frames{.tool =
                             Translation3d(0.01, 0.02, 0.12) * AngleAxisd(0.5, Vector3d::UnitY()),
                         .work = Translation3d(-0.4, -0.1, 0.03) * AngleAxisd(2, Vector3d::UnitZ())};
-    std::ofstream(folder / "frames.yaml") << to_text(frames);
+    std::ofstream(in_folder("frames.yaml")) << to_text(frames);
     write_path(1, frames);
-    Running program = play({"--frames", folder / "frames.yaml"});
+    Running program = play({"--frames", in_folder("frames.yaml")});
     ASSERT_EQ(program.exit_code(), 0) << program.errors();
     EXPECT_TRUE(state().flange.isApprox(start, 1e-5)) << state().flange.matrix();
 }

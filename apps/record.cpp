@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -19,6 +18,7 @@
 #include <print>
 #include <span>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -84,8 +84,8 @@ Outcome listen(const Options& options) {
     Writer file = or_throw(Writer::create(options.file, note));
     std::println(stderr, "recording {}, Ctrl-C ends it", options.address);
 
-    asio::signal_set signals(io, SIGINT, SIGTERM);
-    signals.async_wait([&](std::error_code, int) { io.stop(); });
+    const StopSignals signals;
+    const std::stop_callback ask(signals.token(), [&] { io.stop(); });
     Outcome so_far;
     asio::co_spawn(io, keep(socket, std::move(file), so_far.bytes),
                    [&](const std::exception_ptr& fault, std::string why) {
