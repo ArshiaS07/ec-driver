@@ -259,7 +259,8 @@ TEST(NoController, IsAtAClosedPort) {
     const auto it = Client::connect("127.0.0.1", {.port = 1});
     ASSERT_FALSE(it.has_value());
     EXPECT_EQ(it.error().kind, Error::Kind::connection);
-    EXPECT_THAT(it.error().message, StartsWith("127.0.0.1, port 1: "));
+    EXPECT_EQ(it.error().message,
+              "127.0.0.1, port 1: " + make_error_code(asio::error::connection_refused).message());
 }
 
 }  // namespace

@@ -22,9 +22,10 @@ struct Exchange {
 
 struct ClientSettings {
     std::uint16_t port = 8055;
-    std::chrono::milliseconds connect_within{2'000};  ///< a lost packet is sent again after 1 s
-    std::chrono::milliseconds answer_within{5'000};   ///< besides Request::work. 0.27 s so far
-    std::chrono::milliseconds overtake_after{10};     ///< an answer usually takes 1 ms
+    /// A lost packet is sent again after 1 s, and Windows tries a closed port for 2 s.
+    std::chrono::milliseconds connect_within{3'000};
+    std::chrono::milliseconds answer_within{5'000};  ///< besides Request::work. 0.27 s so far
+    std::chrono::milliseconds overtake_after{10};    ///< an answer usually takes 1 ms
 
     /// Hears of every call, in the thread of the connection. It must not throw. Meant for a journal.
     std::function<void(const Exchange&)> listener = {};
